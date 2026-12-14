@@ -1,0 +1,15 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+.vercel/
+playwright-report/
+test-results/
+coverage/
+.seed-build/
+*.zip
+*.rar
+.private*
+src/generated/
