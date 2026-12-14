@@ -1,0 +1,20 @@
+/* For Engineers — blue / graphite / crimson. No green brand accent. */
+:root {
+  --fe-obsidian: #090C12;
+  --fe-graphite: #202630;
+  --fe-steel: #94A3B8;
+  --fe-ice: #DDE9FC;
+  --fe-electric: #3478F6;
+  --fe-sky: #68B9FF;
+  --fe-crimson: #E54858;
+  --fe-white: #F5F7FB;
+  --fe-gradient: linear-gradient(115deg, var(--fe-electric), var(--fe-steel) 53%, var(--fe-crimson));
+  --fe-ease: cubic-bezier(.22,1,.36,1);
+  --fe-fast: 160ms;
+  --fe-normal: 320ms;
+  --fe-slow: 700ms;
+}
+.fe-energy-text { color: var(--fe-ice); }
+@media (prefers-reduced-motion: reduce) {
+  :root { --fe-fast: 0ms; --fe-normal: 0ms; --fe-slow: 0ms; }
+}
