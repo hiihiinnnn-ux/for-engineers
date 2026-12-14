@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String         @id @default(uuid())
+  externalId    String?        @unique
+  localProfile  String?        @unique
+  name          String
+  sessions      Session[]
+  projects      Project[]
+  conversations Conversation[]
+  runs          SimulationRun[]
+  preference    UserPreference?
+  auditEvents   AuditEvent[]
+  createdAt     DateTime       @default(now())
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String?
+  batchId   String?
+  batchRole String?
+  expiresAt DateTime
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model ConsumedAssertion {
+  id        String   @id
+  retainUntil DateTime
+  @@index([retainUntil])
+}
+
+model Project {
+  id            String            @id @default(uuid())
+  ownerId       String
+  owner         User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name          String
+  revisions     ProjectRevision[]
+  simulations   SimulationRun[]
+  grid          GridConfiguration?
+  conversations Conversation[]
+  createdAt     DateTime          @default(now())
+  @@index([ownerId, createdAt])
+}
+
+model ProjectRevision {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  snapshot  Json
+  createdAt DateTime @default(now())
+  @@index([projectId, createdAt])
+}
+
+model SimulationRun {
+  id        String   @id @default(uuid())
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  model     String
+  version   Int
+  inputs    Json
+  outputs   Json
+  createdAt DateTime @default(now())
+  @@index([ownerId, createdAt])
+}
+
+model GridConfiguration {
+  projectId String   @id
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  design    Json
+  updatedAt DateTime @updatedAt
+}
+
+model Conversation {
+  id          String          @id @default(uuid())
+  ownerId     String
+  owner       User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  title       String
+  note        String          @default("")
+  messages    ResearchMessage[]
+  documents   ResearchDocument[]
+  references  ResearchReference[]
+  activeRun  String?
+  activeUntil DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  @@index([ownerId, updatedAt])
+}
+
+model ResearchMessage {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  text           String
+  state          String
+  usage          Json?
+  createdAt      DateTime     @default(now())
+  @@index([conversationId, createdAt])
+}
+
+model ResearchDocument {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  name           String
+  mime           String
+  bytes          Int
+  createdAt      DateTime     @default(now())
+  @@index([conversationId, createdAt])
+}
+
+model ResearchReference {
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  doi            String
+  metadata       Json
+  createdAt      DateTime     @default(now())
+  @@id([conversationId, doi])
+}
+
+model UserPreference {
+  userId    String  @id
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language  String  @default("ar")
+  introSeen Boolean @default(false)
+}
+
+model AuditEvent {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  createdAt DateTime @default(now())
+}
+
+model WidgetPublication {
+  key          String   @id
+  payload      Json
+  desiredHash  String
+  sentHash     String?
+  attempts     Int      @default(0)
+  nextAttempt  DateTime @default(now())
+  leaseUntil   DateTime?
+  terminal     Boolean  @default(false)
+  rateRetried  Boolean  @default(false)
+  lastStatus   Int?
+  @@index([terminal, nextAttempt])
+}

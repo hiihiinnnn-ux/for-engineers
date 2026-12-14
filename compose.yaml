@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: for_engineers
+      POSTGRES_PASSWORD: local_engineering
+      POSTGRES_DB: for_engineers
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - engineering-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U for_engineers"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+volumes:
+  engineering-db:
