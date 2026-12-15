@@ -1,8 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
+
+// Existing product scenarios have already chosen independent exploration.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fe-guided-tour-v1', 'skipped'));
+});
 import { SignJWT } from 'jose';
 
 async function open(page: Page, view = '') {
-  await page.addInitScript(() => localStorage.setItem('fe-language', 'en'));
+  await page.addInitScript(() => {
+    localStorage.setItem('fe-language', 'en');
+    localStorage.setItem('fe-guided-tour-v1', 'skipped');
+  });
   await page.goto('/' + (view ? '?view=' + view : ''));
 }
 
@@ -163,6 +171,7 @@ test('a portrait discovery swipe and equipment selection change the active simul
 });
 
 test('local PostgreSQL preserves projects, designs, results and research history across reloads and isolates users', async ({ page, browser, baseURL }) => {
+  test.setTimeout(90_000);
   test.skip(!process.env.FE_E2E_DATABASE_URL, 'Dedicated local test database not configured');
   await open(page, 'projects');
   await page.getByRole('button', { name: 'Start local development session' }).click();

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
@@ -39,6 +39,7 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
 }) {
   const t = (ar: string, en: string) => tr(language, [ar, en]);
   const [cap, setCap] = useState<Cap>(unavailable);
+  const referencesId = useId();
   const [capCheck, setCapCheck] = useState(0);
   const [checkingCap, setCheckingCap] = useState(true);
   const [list, setList] = useState<Summary[]>([]);
@@ -211,7 +212,7 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
               : <p>{t('لا توجد محادثات محفوظة.', 'No saved conversations.')}</p>}
           </div></> : <p>{t('يلزم بدء جلسة لحفظ المحادثات والملاحظات والمراجع.', 'Start a session to save conversations, notes, and references.')}</p>}
         </details>
-        <details className="panel research-tool" id="research-sources">
+        <details data-tour="research-references" className="panel research-tool" id={referencesId}>
           <summary><Search size={18} /><h2>{t('المراجع العلمية', 'Scholarly references')}</h2><ChevronDown size={17} /></summary>
           <p>{t('بيانات ببليوغرافية وملخصات مودعة من Crossref حيث تتوفر.', 'Crossref bibliographic metadata and deposited abstracts where available.')}</p>
           <form className="inline-form research-search" onSubmit={search}>
@@ -250,7 +251,7 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
             {[t('كيف أقارن تقديرات إنتاج الطاقة الشمسية؟', 'How should I compare solar yield estimates?'), t('ما أثر معامل القدرة على نتائج التوربين؟', 'How does the power coefficient affect turbine output?')].map(s =>
               <button key={s} className="button quiet" onClick={() => setPrompt(s)}>{s}</button>)}
           </div>}
-          <form className="research-composer" onSubmit={send}>
+          <form data-tour="research-composer" className="research-composer" onSubmit={send}>
             <textarea aria-label={t('السؤال الهندسي', 'Engineering question')} placeholder={t('اكتب سؤالاً هندسياً أو أضف نتائج تجربة…', 'Ask an engineering question or add simulation results…')} value={prompt} maxLength={10000} onChange={e => setPrompt(e.target.value)} />
             {cap.formats.length > 0 && <label className="attachment-picker"><FileUp size={17} /><span>{t('أرفق مستنداً', 'Attach evidence')}</span>
               <input key={file ? 'attached' : 'empty'} type="file" accept={cap.formats.join(',')} onChange={e => setFile(e.target.files?.[0])} /></label>}

@@ -5,7 +5,8 @@ const url = 'http://localhost:3111';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
-  workers: 3,
+  // Keep the CPU-rendered WebKit runs from competing for the same CI cores.
+  workers: process.env.CI ? 2 : 3,
   use: { baseURL: url, trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', grepInvert: /@mobile/, use: { ...devices['Desktop Chrome'] } },

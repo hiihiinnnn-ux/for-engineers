@@ -22,7 +22,7 @@ export function Projects({ language, data, identity, refresh, localSession }: {
   }
   return <>
     <PageHeading title={tr(language, stations.projects.name)} icon={FolderOpen} />
-    <div className="panel">
+    <div data-tour="projects" className="panel">
       {identity?.authenticated ? <>
         <form className="inline-form" onSubmit={create}>
           <input maxLength={100} required value={name} onChange={event => setName(event.target.value)} aria-label={t('اسم المشروع', 'Project name')} placeholder={t('اسم المشروع', 'Project name')} />
@@ -41,7 +41,7 @@ export function Results({ language, data, onResearch }: { language: Language; da
   const t = (ar: string, en: string) => tr(language, [ar, en]);
   return <>
     <PageHeading title={tr(language, stations.results.name)} icon={FlaskConical} />
-    <div className="panel">{data.runs.length ? data.runs.map(run => <article className="list-item" key={run.id}>
+    <div data-tour="results" className="panel">{data.runs.length ? data.runs.map(run => <article className="list-item" key={run.id}>
       <h3>{tr(language, stations[run.model as View]?.name ?? [run.model, run.model])}</h3>
       <time dateTime={run.createdAt}>{new Date(run.createdAt).toLocaleString(language)}</time>
       <details><summary>{t('المدخلات والنتائج', 'Inputs and outputs')}</summary><pre dir="ltr">{JSON.stringify({ inputs: run.inputs, outputs: run.outputs }, null, 2)}</pre></details>

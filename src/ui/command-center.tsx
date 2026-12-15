@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight, ArrowUpRight, ArrowUpLeft, Box, NotebookPen } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { labViews, stations, tr, type Language, type View } from './copy';
 import { ModelVisual } from './model-visuals';
 import type { Identity, Project } from './api';
@@ -13,6 +13,9 @@ export function CommandCenter({ language, identity, projects, navigate }: {
   language: Language; identity?: Identity; projects: Project[]; navigate: (view: View) => void;
 }) {
   const [preview, setPreview] = useState<Preview>('solar');
+  const headingId = useId();
+  const discoveryId = useId();
+  const selectorId = useId();
   const [trackEnds, setTrackEnds] = useState({ start: true, end: false });
   const track = useRef<HTMLDivElement>(null);
   const rtl = language === 'ar';
@@ -24,14 +27,19 @@ export function CommandCenter({ language, identity, projects, navigate }: {
     const el = track.current;
     if (!el) return;
     const moved = Math.abs(el.scrollLeft);
-    setTrackEnds({ start: moved < 2, end: moved + el.clientWidth >= el.scrollWidth - 2 });
+    const start = moved < 2, end = moved + el.clientWidth >= el.scrollWidth - 2;
+    setTrackEnds(previous => previous.start===start && previous.end===end ? previous : {start,end});
   }
 
   useEffect(() => {
     if (!track.current) return;
-    const observer = new ResizeObserver(trackProgress);
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(trackProgress);
+    });
     observer.observe(track.current);
-    return () => observer.disconnect();
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, []);
 
   function shift(direction: number) {
@@ -40,14 +48,14 @@ export function CommandCenter({ language, identity, projects, navigate }: {
   }
 
   return <div className="command">
-    <section className={'world tone-' + active.tone} aria-labelledby="command-title">
+    <section data-tour="command-world" className={'world tone-' + active.tone} aria-labelledby={headingId}>
       <div className="world-atmosphere" aria-hidden="true" />
       <div className="world-grid" aria-hidden="true" />
       <div className="world-content">
         <motion.p className="world-greeting" key={identity?.name ?? 'guest'} initial={{ opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }}>
           <span className="signal" />{identity?.authenticated && identity.name ? t('أهلاً، ' + identity.name, 'Welcome, ' + identity.name) : t('أهلاً يا مهندس', 'Welcome, engineer')}
         </motion.p>
-        <h1 id="command-title">{t('مركز القيادة', 'Command Center')}</h1>
+        <h1 id={headingId}>{t('مركز القيادة', 'Command Center')}</h1>
         <p className="world-slogan">{'Engineering'}</p>
       </div>
       <div className="world-instrument">
@@ -55,7 +63,7 @@ export function CommandCenter({ language, identity, projects, navigate }: {
         <motion.div key={preview} className="world-model" initial={{ opacity: 0, scale: .89, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: .38 }}>
           <ModelVisual kind={preview} />
         </motion.div>
-        <div className="world-switch" aria-label={t('معاينة المختبر', 'Lab preview')}>
+        <div id={selectorId} data-tour="equipment-selector" role="group" className="world-switch" aria-label={t('معاينة المختبر', 'Lab preview')}>
           {labViews.slice(0, 5).map(id => {
             const { icon: Icon, name } = stations[id];
             return <button key={id} aria-label={tr(language, name)} aria-pressed={id === preview} onClick={() => setPreview(id)}>
@@ -72,8 +80,8 @@ export function CommandCenter({ language, identity, projects, navigate }: {
     </section>
 
     <div className="command-side">
-      <section className="discovery" aria-labelledby="discovery-title">
-        <header><h2 id="discovery-title">{t('اكتشف المختبرات', 'Discover labs')}</h2>
+      <section data-tour="lab-discovery" className="discovery" aria-labelledby={discoveryId}>
+        <header><h2 id={discoveryId}>{t('اكتشف المختبرات', 'Discover labs')}</h2>
           <div className="track-arrows">
             <button className="icon-button" disabled={trackEnds.start} aria-label={t('المختبرات السابقة', 'Previous labs')} onClick={() => shift(-1)}>{rtl ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}</button>
             <button className="icon-button" disabled={trackEnds.end} aria-label={t('المختبرات التالية', 'Next labs')} onClick={() => shift(1)}>{rtl ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}</button>

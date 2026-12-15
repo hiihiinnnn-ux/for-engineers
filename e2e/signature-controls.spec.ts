@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+// Existing product scenarios have already chosen independent exploration.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fe-guided-tour-v1', 'skipped'));
+});
+
 for (const [width, height] of [[360, 800], [390, 844], [430, 932]]) {
   for (const language of ['ar', 'en'] as const) {
     test('signature controls at ' + width + 'px in ' + language + ' @mobile', async ({ page, context, baseURL }) => {

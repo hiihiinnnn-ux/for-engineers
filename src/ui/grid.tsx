@@ -97,14 +97,14 @@ export function Grid({ language, data, identity, refresh, onResearch }: { langua
 
   return <div className="tone-grid">
     <PageHeading title={tr(language, stations.grid.name)} detail={tr(language, stations.grid.desc)} icon={Network} />
-    <div className="grid-workbench">
+    <div data-tour="grid-components" className="grid-workbench">
       <div className="grid-command"><span className="status-label"><span className="signal" />{t('توازن القدرة', 'POWER BALANCE')}</span><Network size={18} /></div>
       <div className="metrics grid-metrics">
         {([['generation', t('إمداد', 'Supply')], ['demand', t('طلب', 'Demand')], ['surplus', t('فائض', 'Surplus')], ['deficit', t('عجز', 'Deficit')]] as const)
           .map(([key, label]) => <div className="metric" key={key}><span>{label}</span><strong dir="ltr">{Number(totals[key].toFixed(3))}<small>kW</small></strong></div>)}
       </div>
       <div className="grid-editor" dir="ltr">
-        <ReactFlow<GridNode, Edge> key={fitKey} colorMode="dark" nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: .14 }}
+        <ReactFlow<GridNode, Edge> key={fitKey} colorMode="dark" nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding:.14 }}
           minZoom={0.2} maxZoom={2.3} nodesConnectable onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
           onNodesDelete={deleted => {
             const ids = new Set(deleted.map(node => node.id));
@@ -151,7 +151,7 @@ export function Grid({ language, data, identity, refresh, onResearch }: { langua
       <p className="grid-note">{t('مثال تعليمي. تُحسب الشبكات المتصلة بناقل فقط. تشير القدرة السالبة للبطارية إلى الشحن وللربط إلى التصدير. حركة الخطوط توضّح الاتصال ولا تحسب تدفق الأحمال.',
         'Educational example. Only islands connected to an energy bus count. Negative storage power denotes charging, and negative grid power denotes export. Animated connections illustrate topology without solving load flow.')}</p>
     </div>
-    <details className="control-drawer dispatch-drawer">
+    <details data-tour="grid-dispatch" className="control-drawer dispatch-drawer">
       <summary>{t('محاكاة توزيع الطاقة', 'Energy dispatch scenario')}<ChevronDown size={16} /></summary>
       <p>{t('ناقل واحد. يحدد توصيل البطارية أو الشبكة إمكان استخدامها في النموذج.', 'One bus. Connected storage and grid components make those resources available to the model.')}</p>
       <div className="field-grid">
