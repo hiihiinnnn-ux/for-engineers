@@ -19,7 +19,7 @@ type CitationReport = { references: { id: string; doi: string }[]; audit: { cite
 type Msg = { role: 'user' | 'assistant'; text: string; state: string; usage?: { citations?: CitationReport } };
 type Summary = { id: string; title: string; projectId?: string };
 type Details = Summary & { note: string; messages: Msg[]; documents: { name: string; mime: string; bytes: number }[]; references: { doi: string; metadata: Paper }[] };
-type Cap = { enabled: boolean; mock?: boolean; formats: string[]; reason?: 'session_required' | 'gateway_unavailable' };
+type Cap = { enabled: boolean; mock?: boolean; formats: string[]; reason?: string };
 const unavailable: Cap = { enabled: false, formats: [] };
 const exactDOI = (doi: string) => 'https://doi.org/' + doi.split('/').map(encodeURIComponent).join('/');
 
@@ -236,7 +236,7 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
           </div>
           <div className="status-label inline-block"><span className="signal" />{cap.mock ? t('وضع اختبار محلي', 'LOCAL MOCK MODE')
             : checkingCap ? t('جارٍ التحقق من الاتصال…', 'Checking connection…') : cap.enabled ? t('الذكاء الهندسي متاح', 'RESEARCH AI AVAILABLE') : t('الذكاء الهندسي غير متاح حالياً', 'RESEARCH AI UNAVAILABLE')}</div>
-          {!cap.enabled && !checkingCap && <div className="button-row"><p>{cap.reason === 'session_required' ? t('افتح الخدمة مجدداً من الصف لتسجيل الدخول.', 'Reopen the service from Alsaf to sign in.') : t('تعذر الاتصال بمحرك الذكاء. أعد المحاولة.', 'Could not connect to the AI engine. Try again.')}</p><button type="button" className="button quiet" onClick={() => setCapCheck(value => value + 1)}>{t('إعادة التحقق', 'Retry connection')}</button></div>}
+          {!cap.enabled && !checkingCap && <div className="button-row"><p>{cap.reason === 'session_required' ? t('افتح الخدمة مجدداً من الصف لتسجيل الدخول.', 'Reopen the service from Alsaf to sign in.') : cap.reason === 'gateway_budget_exhausted' ? t('وصل الذكاء إلى حد الميزانية.', 'The AI budget limit has been reached.') : cap.reason === 'gateway_access_denied' ? t('تعذر اعتماد مفتاح الخدمة.', 'The engine rejected the service credentials.') : cap.reason === 'gateway_text_unavailable' ? t('المودل غير جاهز لاستقبال النص حالياً.', 'The model is currently unavailable for text.') : t('تعذر الاتصال بمحرك الذكاء. أعد المحاولة.', 'Could not connect to the AI engine. Try again.')}</p><button type="button" className="button quiet" onClick={() => setCapCheck(value => value + 1)}>{t('إعادة التحقق', 'Retry connection')}</button></div>}
           {messages.length ? <div className="research-messages">{messages.map((message, index) => <article className={'research-message ' + message.role} key={index}>
             <strong>{message.role === 'user' ? t('أنت', 'You') : t('تفسير مولّد', 'AI interpretation')}</strong>
             {message.text ? <div dir="auto"><ReactMarkdown skipHtml remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[[rehypeKatex, { trust: false, maxExpand: 300, maxSize: 12 }]]}

@@ -107,3 +107,23 @@ test('widget publishing is limited to global non-personal scope', () => {
   expect(approvedScope(null)).toBe(true);
   expect(approvedScope(batch)).toBe(false);
 });
+
+test('read-only capability lookup retries a transient upstream failure', async () => {
+  vi.stubEnv('FE_ENABLE_GATEWAY', '1'); vi.stubEnv('MINI_APP_ID', appId);
+  vi.stubEnv('ALSAF_ENGINE_URL', 'https://gateway.example.test'); vi.stubEnv('MINI_APP_ENGINE_KEY', 'fixture');
+  const reply = { app_id: appId, modalities: { text: true, image: false, document: false },
+    limits: { outputTokens: 512, textBytes: 4000, imageBytes: 0, documentBytes: 0, documentTextBytes: 0 },
+    max_request_bytes: 8000, max_attachments_per_request: 0, formats: {}, budget: { remaining_usd: 1 } };
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(Response.json(reply));
+  vi.stubGlobal('fetch', fetcher);
+  await expect(getCapabilities(new AbortController().signal)).resolves.toMatchObject({ app_id: appId });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+test('capability lookup does not retry rejected credentials', async () => {
+  vi.stubEnv('FE_ENABLE_GATEWAY', '1'); vi.stubEnv('MINI_APP_ID', appId);
+  vi.stubEnv('ALSAF_ENGINE_URL', 'https://gateway.example.test'); vi.stubEnv('MINI_APP_ENGINE_KEY', 'fixture');
+  const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 403 }));
+  vi.stubGlobal('fetch', fetcher);
+  await expect(getCapabilities(new AbortController().signal)).rejects.toMatchObject({ code: 'gateway_access_denied' });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});

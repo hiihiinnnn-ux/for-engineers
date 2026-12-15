@@ -26,7 +26,7 @@ function config() {
   const origin = process.env.ALSAF_ENGINE_URL;
   const appId = process.env.MINI_APP_ID;
   const token = process.env.MINI_APP_ENGINE_KEY;
-  if (process.env.FE_ENABLE_GATEWAY !== '1' || !origin || !appId || !token) throw new HttpError(503, 'gateway_unavailable');
+  if (process.env.FE_ENABLE_GATEWAY !== '1' || !origin || !appId || !token) throw new HttpError(503, 'gateway_config_missing');
   const url = new URL(origin);
   if (url.protocol !== 'https:' || url.username || url.password) throw new HttpError(503, 'gateway_unavailable');
   return { url, appId, token };
@@ -42,7 +42,7 @@ async function gatewayFetch(path: string, options: RequestInit) {
     await response.body?.cancel().catch(() => {});
     const retry = response.headers.get('retry-after');
     throw new HttpError([400, 413, 415, 422, 429].includes(response.status) ? response.status : 503,
-      response.status === 429 ? 'gateway_limit' : [400, 413, 415, 422].includes(response.status) ? 'gateway_input_rejected' : 'gateway_unavailable',
+      response.status === 429 ? 'gateway_limit' : [401, 403].includes(response.status) ? 'gateway_access_denied' : [400, 413, 415, 422].includes(response.status) ? 'gateway_input_rejected' : 'gateway_unavailable',
       retry && /^\d+$/.test(retry) ? retry : undefined);
   }
   return response;
@@ -50,11 +50,21 @@ async function gatewayFetch(path: string, options: RequestInit) {
 
 export async function getCapabilities(signal: AbortSignal) {
   const { appId } = config();
-  const response = await gatewayFetch('/v1/capabilities', { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) });
-  const capabilities = capabilitiesSchema.parse(await response.json());
-  if (capabilities.app_id !== appId || !capabilities.modalities.text || capabilities.budget.remaining_usd <= 0 || capabilities.limits.outputTokens < 1) {
-    throw new HttpError(503, 'gateway_unavailable');
+  // A read-only capability check may encounter a sleeping upstream or cold start.
+  // Retry only a transient failure, never an inference POST or an access denial.
+  let response: Response;
+  try {
+    response = await gatewayFetch('/v1/capabilities', { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
+  } catch (error) {
+    if (signal.aborted || !(error instanceof HttpError) || error.code !== 'gateway_unavailable') throw error;
+    response = await gatewayFetch('/v1/capabilities', { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
   }
+  const parsed = capabilitiesSchema.safeParse(await response.json());
+  if (!parsed.success) throw new HttpError(503, 'gateway_contract_mismatch');
+  const capabilities = parsed.data;
+  if (capabilities.app_id !== appId) throw new HttpError(503, 'gateway_access_denied');
+  if (capabilities.budget.remaining_usd <= 0) throw new HttpError(503, 'gateway_budget_exhausted');
+  if (!capabilities.modalities.text || capabilities.limits.outputTokens < 1) throw new HttpError(503, 'gateway_text_unavailable');
   return capabilities;
 }
 

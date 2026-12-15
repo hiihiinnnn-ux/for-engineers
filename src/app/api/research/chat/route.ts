@@ -28,8 +28,11 @@ export async function GET(request: Request) {
     if (!session?.user.externalId) return privateJson({ enabled: false, formats: [], reason: 'session_required' });
     const capabilities = await getCapabilities(request.signal);
     return privateJson({ enabled: true, mock: false, formats: formats(capabilities) });
-  } catch {
-    return privateJson({ enabled: false, formats: [], reason: 'gateway_unavailable' });
+  } catch (error) {
+    const reason = error instanceof HttpError && error.code.startsWith('gateway_') ? error.code : 'gateway_unavailable';
+    // No prompts, tokens, account identifiers or upstream response bodies in logs.
+    console.warn('[research-capabilities]', reason);
+    return privateJson({ enabled: false, formats: [], reason });
   }
 }
 
