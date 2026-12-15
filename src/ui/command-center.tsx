@@ -27,14 +27,19 @@ export function CommandCenter({ language, identity, projects, navigate }: {
     const el = track.current;
     if (!el) return;
     const moved = Math.abs(el.scrollLeft);
-    setTrackEnds({ start: moved < 2, end: moved + el.clientWidth >= el.scrollWidth - 2 });
+    const start = moved < 2, end = moved + el.clientWidth >= el.scrollWidth - 2;
+    setTrackEnds(previous => previous.start===start && previous.end===end ? previous : {start,end});
   }
 
   useEffect(() => {
     if (!track.current) return;
-    const observer = new ResizeObserver(trackProgress);
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(trackProgress);
+    });
     observer.observe(track.current);
-    return () => observer.disconnect();
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, []);
 
   function shift(direction: number) {

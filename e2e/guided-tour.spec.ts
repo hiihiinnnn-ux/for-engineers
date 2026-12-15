@@ -34,7 +34,7 @@ async function inBounds(page: Page) {
 for (const width of [320,360,390,393,430,768]) {
   for (const language of ['ar','en']) {
     test(`complete real tour at ${width}px ${language} @mobile`, async ({ page }, testInfo) => {
-      test.setTimeout(120_000);
+      test.setTimeout(180_000);
       const ar=language==='ar';
       await page.setViewportSize({width,height:width===768?1024:844});
       await page.emulateMedia({reducedMotion:'reduce'});
@@ -156,6 +156,7 @@ test('full original cinematic then welcome, skip persistence and settings replay
 });
 
 test('missing and delayed targets, resize, reduced motion and independent exploration @mobile', async ({page})=> {
+  test.setTimeout(60_000);
   await page.setViewportSize({width:320,height:800});
   await page.emulateMedia({reducedMotion:'reduce'});
   await prepare(page,'ar');

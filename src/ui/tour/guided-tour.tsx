@@ -42,6 +42,13 @@ export function TourWelcome({ language, start, dismiss }: { language: Language; 
 
 type Rect = { top: number; left: number; width: number; height: number; key: string };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+function viewportBounds() {
+  if (typeof window === 'undefined') return { width:390, height:844, top:0, left:0 };
+  const viewport = window.visualViewport;
+  // WebKit can briefly report the previous visual viewport after a resize.
+  return { width:Math.min(innerWidth,viewport?.width ?? innerWidth), height:Math.min(innerHeight,viewport?.height ?? innerHeight),
+    top:viewport?.offsetTop ?? 0, left:viewport?.offsetLeft ?? 0 };
+}
 
 export function GuidedTour({ language, onNavigate, onFinish }: {
   language: Language; onNavigate: (view: View) => void; onFinish: (outcome: Outcome) => void;
@@ -50,7 +57,7 @@ export function GuidedTour({ language, onNavigate, onFinish }: {
   const [locatedRect, setRect] = useState<Rect | null>(null);
   const [waiting, setWaiting] = useState(true);
   const [owned, setOwned] = useState<string>();
-  const [bounds, setBounds] = useState({ width: 390, height: 844, top: 0, left: 0 });
+  const [bounds, setBounds] = useState(viewportBounds);
   const [cardHeight, setCardHeight] = useState(260);
   const height = useRef(cardHeight);
   height.current = cardHeight;
@@ -79,8 +86,7 @@ export function GuidedTour({ language, onNavigate, onFinish }: {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (!alive) return;
-        const viewport = window.visualViewport;
-        const b = { width: viewport?.width ?? innerWidth, height: viewport?.height ?? innerHeight, top: viewport?.offsetTop ?? 0, left: viewport?.offsetLeft ?? 0 };
+        const b = viewportBounds();
         setBounds(previous => Object.keys(b).every(key => previous[key as keyof typeof b] === b[key as keyof typeof b]) ? previous : b);
         const el = getTarget();
         target.current = el;
@@ -127,10 +133,19 @@ export function GuidedTour({ language, onNavigate, onFinish }: {
 
   useLayoutEffect(() => {
     if (!card.current) return;
-    const resize = new ResizeObserver(() => setCardHeight(card.current?.getBoundingClientRect().height ?? 260));
+    let frame = 0;
+    const measure = () => {
+      const next = card.current?.getBoundingClientRect().height ?? 260;
+      setCardHeight(previous => Math.abs(previous-next)<.5 ? previous : next);
+    };
+    measure();
+    const resize = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     resize.observe(card.current);
     startButton.current?.focus({ preventScroll: true });
-    return () => resize.disconnect();
+    return () => { cancelAnimationFrame(frame); resize.disconnect(); };
   }, [index]);
 
   useEffect(() => {
@@ -209,7 +224,7 @@ export function GuidedTour({ language, onNavigate, onFinish }: {
         document.querySelector<HTMLElement>('[data-tour-surface] [data-tour="' + step.exercise + '"]')?.querySelector<HTMLElement>('input[type="range"]:not(:disabled),button')?.focus({preventScroll:true});
       }}>{exercise ? t('جرّب مجدداً · قيم مؤقتة', 'Try again · temporary values') : t('جرّب الأداة · اختياري', 'Try the control · optional')}</button>}
       <footer><button className="button quiet" disabled={!index} onClick={() => setIndex(n=>Math.max(0,n-1))}><Back size={15} />{t('السابق','Previous')}</button>
-        <button className="button primary" onClick={() => index===tourSteps.length-1 ? onFinish('completed') : setIndex(n=>n+1)}>{index===tourSteps.length-1 ? t('إنهاء الجولة','Finish tour') : t('التالي','Next')}<Forward size={15} /></button></footer>
+        <button className="button primary" onClick={() => index===tourSteps.length-1 ? onFinish('completed') : setIndex(n=>Math.min(tourSteps.length-1,n+1))}>{index===tourSteps.length-1 ? t('إنهاء الجولة','Finish tour') : t('التالي','Next')}<Forward size={15} /></button></footer>
       <button className="tour-skip" onClick={() => onFinish('skipped')}>{t('تخطَّ الجولة','Skip tour')}</button>
     </motion.section>
   </div>;

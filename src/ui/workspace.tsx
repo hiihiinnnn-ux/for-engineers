@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import { ArrowLeft, ArrowRight, CircleHelp, FlaskConical, Globe2, Grip, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Brand } from './brand';
@@ -67,6 +67,7 @@ function NavigationSheet({ group, language, view, onClose, navigate }: {
 }
 
 export function Workspace({ initial, initialLanguage, launchFailed }: { initial?: string; initialLanguage: Language; launchFailed: boolean }) {
+  const reduced = useReducedMotion();
   const [language, setLanguage] = useState<Language>(initialLanguage);
   const [view, setView] = useState<View>(safeView(initial));
   const [intro, setIntro] = useState<'full' | 'short' | null>(null);
@@ -267,15 +268,16 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
           <motion.div key={view} className="screen-content" initial={{ opacity: 0, y: 13 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -7 }}
             onAnimationComplete={() => {
               if (movingFocus.current && !sheet && !welcome && !tour) { main.current?.focus({ preventScroll: true }); movingFocus.current = false; }
-            }} transition={{ duration: 0.19 }}>
+            }} transition={{ duration: reduced ? 0 : 0.19 }}>
             {renderScreen(view)}
           </motion.div>
         </AnimatePresence>
         </div>
         {tour && <div data-tour-surface="practice">
+          {reduced ? <div key={tourView} data-tour-view={tourView}>{renderScreen(tourView,true)}</div> :
           <AnimatePresence mode="wait" initial={false}><motion.div key={tourView} data-tour-view={tourView} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:.15}}>
             {renderScreen(tourView,true)}
-          </motion.div></AnimatePresence>
+          </motion.div></AnimatePresence>}
         </div>}
       </main>
       <nav className="app-dock" inert={tour} aria-label={t('تنقل سريع', 'Quick navigation')}>
