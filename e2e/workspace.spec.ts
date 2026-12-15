@@ -25,8 +25,10 @@ test('cinematic fallback runs through five acts and offers replay', async ({ pag
   await expect(intro.getByRole('button', { name: 'Skip Intro' })).toBeFocused();
   await expect(intro).toHaveAttribute('data-renderer', 'fallback');
   await expect(intro).toHaveAttribute('data-act', '1');
+  await expect(intro).toHaveClass(/\bact-1\b/);
   await expect(intro.getByText('POWER THE WORLD')).toBeVisible({ timeout: 8000 });
   await expect(intro.getByText('ENGINEERING INTELLIGENCE')).toBeVisible({ timeout: 8000 });
+  await expect(intro).toHaveClass(/\bact-3\b/);
   await expect(intro.getByText('ENGINEERING BEYOND LIMITS.', { exact: true })).toBeVisible({ timeout: 8000 });
   await intro.getByRole('button', { name: 'Enter Workspace' }).click({ timeout: 8000 });
   await expect(intro).toBeHidden();

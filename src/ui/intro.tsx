@@ -61,7 +61,7 @@ export function Intro({ mode, language, name, onFinish }: { mode: 'full' | 'shor
     return () => clearTimeout(timer);
   }, [leaving, onFinish, reduced]);
 
-  return <motion.section className={'intro portrait-intro act-' + act} role="dialog" aria-modal="true" aria-label={t('مقدمة For Engineers', 'For Engineers introduction')}
+  return <motion.section className={'intro portrait-intro act-' + (act + 1)} role="dialog" aria-modal="true" aria-label={t('مقدمة For Engineers', 'For Engineers introduction')}
     data-act={act + 1} data-elapsed={elapsed.toFixed(1)} data-renderer={webgl ? 'webgl' : 'fallback'} data-paused={hidden} data-leaving={leaving}
     animate={{ opacity: leaving ? 0 : 1 }} transition={{ duration: reduced ? 0 : 0.45 }}
     onKeyDown={event => {

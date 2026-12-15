@@ -234,6 +234,7 @@ input[type=checkbox] { min-height: auto; }
 .research-terminal[data-streaming=true] { border-color: #79b5ffc4; box-shadow: 0 0 20px #2763bf38; }
 .research-terminal .panel-heading { margin-bottom: 9px; }.research-terminal .panel-heading .button { min-height: 39px; font-size: .68rem; padding-inline: 8px; }
 .research-messages { max-height: min(55dvh, 468px); }
+.research-message .katex { direction: ltr; unicode-bidi: isolate; }
 .research-composer textarea { margin: 8px 0 5px; min-height: 103px; border: 1px solid #45618a; border-radius: 12px; }
 .suggestion-list .button { min-height: 38px; text-align: start; }.research-terminal .button-row .primary { min-width: 115px; }
 .research-tool summary { display: flex; align-items: center; gap: 9px; min-height: 37px; list-style: none; cursor: pointer; color: #c7daef; }.research-tool summary > svg:last-child { margin-inline-start: auto; }.research-tool summary > svg:first-child { color: #8dbfff; }
