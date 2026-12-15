@@ -6,7 +6,10 @@
   --tone: #77bcff;
   --dock-clearance: calc(92px + env(safe-area-inset-bottom, 0px));
 }
-html { background: var(--obsidian); }
+html { background: var(--obsidian); scroll-padding-block-end: var(--dock-clearance); }
+/* Keep focused and scrolled controls clear of the fixed navigation. */
+.research-composer .button-row { scroll-margin-block-end: 16px; }
+.research-composer button { scroll-margin-block-end: 16px; }
 body {
   background: radial-gradient(ellipse at 50% -170px, #18294c 0, #0a1120 42%, transparent 700px), var(--obsidian);
   color: #ecf4ff;
