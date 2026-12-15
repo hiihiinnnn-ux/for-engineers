@@ -183,7 +183,8 @@ export function GuidedTour({ language, onNavigate, onFinish }: {
     bounds.left+12, bounds.left+bounds.width-cardWidth-12);
   const topCandidate = rect ? rect.top + rect.height + 14 : bounds.top + (bounds.height-cardHeight)/2;
   const maxTop = Math.max(bounds.top+12, bounds.top+bounds.height-cardHeight-54);
-  const top = rect && topCandidate > maxTop
+  const phone = bounds.width<=600;
+  const top = phone ? maxTop : rect && topCandidate > maxTop
     ? (rect.top-cardHeight-14 >= bounds.top+12 ? rect.top-cardHeight-14 : maxTop) : clamp(topCandidate, bounds.top+12,maxTop);
   const cardOverlaps = Boolean(rect && top < rect.top+rect.height && top+cardHeight > rect.top);
   const hole = rect && (!cardOverlaps || bounds.width>600) ? rect : null;
@@ -204,7 +205,9 @@ export function GuidedTour({ language, onNavigate, onFinish }: {
     {rect && <motion.div className="tour-spotlight" initial={false} data-tour-target={rect.key} aria-hidden="true" animate={{ top:rect.top,left:rect.left,width:rect.width,height:rect.height }}
       transition={{ duration:reduced?0:.23 }} />}
     <section ref={card} className="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-description" aria-owns={owned}
-      style={{ top:`max(${top}px, env(safe-area-inset-top, 0px))`, left, width:cardWidth, maxHeight:`calc(${bounds.height-68}px - env(safe-area-inset-top, 0px))` }}
+      style={{ top:phone ? undefined : `max(${top}px, env(safe-area-inset-top, 0px))`,
+        bottom:phone ? `max(calc(100% - ${bounds.top+bounds.height-54}px), env(safe-area-inset-bottom, 0px))` : undefined,
+        left, width:cardWidth, maxHeight:`calc(${bounds.height-68}px - env(safe-area-inset-top, 0px))` }}
       data-overlap={cardOverlaps}>
       <header><span>{tr(language,step.chapter)}</span><button ref={startButton} className="icon-button" aria-label={t('اخرج من الجولة', 'Exit tour')} onClick={() => onFinish('skipped')}><X size={18} /></button></header>
       <div className="tour-progress" role="progressbar" aria-label={t('تقدم الجولة', 'Tour progress')} aria-valuemin={1} aria-valuemax={tourSteps.length} aria-valuenow={index+1}>
