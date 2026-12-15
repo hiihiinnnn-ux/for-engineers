@@ -11,7 +11,7 @@ The Next.js App Router serves a portrait-first Arabic workspace with an English 
 | Research | packages/research-intelligence supplies Crossref metadata, bounded turn preparation, conservation checks, and citation identifier auditing. The application keeps research history, notes, bookmarks, comparison, Markdown export, and server-side streaming |
 | Engineering QA | packages/engineering-evaluation scores structured answers against synthetic cases. The fixture-only demo has no gateway requirement |
 | Persistence | Prisma and PostgreSQL, with checked-in migrations for ownership, projects, revisions, runs, preferences, and conversations |
-| Integration | Server modules for signed launch exchange, academic lookups, gateway admission, and queued widget publication |
+| Integration | Server modules for signed launch exchange, academic lookups, and gateway admission |
 
 ## Engineering calculations
 
@@ -33,7 +33,6 @@ Research references are retrieved and rechecked by DOI with Crossref. Comparison
 
 - Browser writes require the configured origin. Project and research queries scope access to the server session. The database recomputes saved simulations.
 - Signed launch assertions are short-lived, consumed atomically in PostgreSQL, and exchanged for independently expiring first-party session cookies. The application stores opaque session fingerprints and refreshes role and batch claims from each launch.
-- The research gateway and widget integrations ship disabled. Each integration must be registered and configured with its own credential. Stream cancellation propagates upstream and supported document formats depend on effective capability discovery. AI output has no tools or administrative actions.
+- The research gateway requires a registered application and its own credential. Stream cancellation propagates upstream and supported document formats depend on effective capability discovery. AI output has no tools or administrative actions.
 - Schedule and subject lookups are optional server calls bound to the authenticated identity. A consent-denied response ends the local session. Without a live revocation feed, the session otherwise expires after one hour.
 - Private contracts and credentials belong outside source control. For registered environments, configure access logs and telemetry to omit query strings on launch boundaries. Configure an exact HTTPS application origin and a dedicated migration connection where applicable.
-- The widget outbox validates its template, checks an internally approved scope, deduplicates payloads, and leases delivery with durable retry state. The internal operations endpoint requires its own authorization. Scheduling delivery and registering the widget are environment setup steps.

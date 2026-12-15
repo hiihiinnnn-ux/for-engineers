@@ -4,11 +4,11 @@ Preserve the recovered local work (including the Atlas and signature control cha
 
 ## Deployment preparation
 
-- Vercel project: `for-engineers`, Node.js 22.x, Next.js, repository root. Created but not connected/deployed yet. Preview-only `DATABASE_URL` (pooled) and `DIRECT_DATABASE_URL` are configured in Vercel. Gateway, widget, local and mock flags are disabled.
+- Vercel project: `for-engineers`, Node.js 22.x, Next.js, repository root. Created but not connected/deployed yet. Preview-only `DATABASE_URL` (pooled) and `DIRECT_DATABASE_URL` are configured in Vercel. Gateway, local and mock flags are disabled.
 - Neon project: `for-engineers`, `soft-bird-35441702`, Frankfurt, PostgreSQL 17, database `for_engineers`. Existing `release-preview` branch has both Prisma migrations applied, with checksums matching the recovered SQL files. Production is empty and has not been migrated.
 - Do not reuse the preview database in production. Before the production migration, explicitly select the production branch, verify the direct connection privately and use `npm run db:migrate`. Never use `migrate reset` or `db push` on production.
 - `APP_ORIGIN` must be the exact HTTPS origin without a trailing slash for a registered production deployment. Preview may use the platform-provided `VERCEL_URL`; registered launches still require explicit `APP_ORIGIN` plus official credentials. No guessed mini-app ID or keys.
-- No real inference: keep `FE_ENABLE_GATEWAY=0` until the owner approves a registered app credential and a bounded test. Keep `FE_ENABLE_WIDGET=0` unless separately approved.
+- No real inference: keep `FE_ENABLE_GATEWAY=0` until the owner approves a registered app credential and a bounded test.
 
 ## Local and CI checks
 

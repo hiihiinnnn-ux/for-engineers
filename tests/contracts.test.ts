@@ -3,7 +3,6 @@ import { SignJWT } from 'jose';
 import { verifyAssertion } from '@/server/auth/assertion';
 import { inferenceBody, formats, getCapabilities, mockStream, normalize, verifiedBytes } from '@/server/research/gateway';
 import { readEvents } from '@/research/sse';
-import { hashWidget, nextWidgetAttempt, widgetPayload } from '@/server/widgets/publisher';
 
 const appId = '46469717-ef57-4f02-9aa1-346d69167cbc';
 const user = 'eae1f160-6176-4bfb-be65-a9648ea3c301';
@@ -90,15 +89,4 @@ test('honors capability limits and only sends supported fields', async () => {
   expect(Object.keys(payload).sort()).toEqual(['app_id', 'max_tokens', 'messages', 'stream', 'user_id']);
   expect(payload).toMatchObject({ user_id: user, max_tokens: 320, stream: true });
   expect(() => verifiedBytes({ ...attachment, mime: 'image/png' }, capability)).toThrow();
-});
-test('the widget validates registered relative paths, canonically deduplicates, and respects retry timing', () => {
-  const template = { widget_key: 'daily', batch_id: null, label: 'Engineering', headline: 'Study the energy balance',
-    open_path: '/?view=grid', theme: { background: '#090C12' }, template_version: 1 };
-  expect(widgetPayload.safeParse(template).success).toBe(true);
-  expect(widgetPayload.safeParse({ ...template, open_path: '//other.test/?view=grid' }).success).toBe(false);
-  expect(widgetPayload.safeParse({ ...template, open_path: '/%5cother.test?view=grid' }).success).toBe(false);
-  expect(hashWidget({ a: 1, b: 2 })).toBe(hashWidget({ b: 2, a: 1 }));
-  expect(nextWidgetAttempt(429, 0, false, '120', 0)?.getTime()).toBe(120_000);
-  expect(nextWidgetAttempt(429, 0, true, '120', 0)).toBeNull();
-  expect(nextWidgetAttempt(503, 2, false, null, 0)?.getTime()).toBe(600_000);
 });

@@ -29,7 +29,6 @@ jobs:
       FE_E2E_DATABASE_URL: postgresql://engineering_ci:disposable-ci-only@localhost:5432/for_engineers_ci?schema=public
       FE_E2E_WEBKIT: '1'
       FE_ENABLE_GATEWAY: '0'
-      FE_ENABLE_WIDGET: '0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
