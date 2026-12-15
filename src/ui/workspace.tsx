@@ -89,8 +89,9 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
         setLanguage(stored);
         rememberLanguage(stored);
       }
-      const seen = localStorage.getItem('fe-portrait-intro');
-      if (!launchFailed && safeView(initial) === 'home') setIntro(seen ? 'short' : 'full');
+      // Every new opening of the home screen starts the original cinematic.
+      // A previous visit must not silently downgrade the entrance to 850ms.
+      if (!launchFailed && safeView(initial) === 'home') setIntro('full');
     } catch {
       if (!launchFailed && safeView(initial) === 'home') setIntro('full');
     }
@@ -157,7 +158,6 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
 
   function finishIntro() {
     setIntro(null);
-    try { localStorage.setItem('fe-portrait-intro', '1'); } catch { /* Optional storage. */ }
     requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
   }
 

@@ -11,8 +11,8 @@ async function destination(page: Page, name: string, menu = 'Labs') {
   await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
 }
 
-test('cinematic fallback runs through five acts and offers replay', async ({ page }) => {
-  test.setTimeout(40_000);
+test('cinematic fallback runs through five acts, offers replay and returns on reopening', async ({ page }) => {
+  test.setTimeout(60_000);
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type, ...args) {
@@ -37,9 +37,12 @@ test('cinematic fallback runs through five acts and offers replay', async ({ pag
   await expect(intro).toHaveAttribute('data-act', '1');
   await page.keyboard.press('Escape');
   await expect(intro).toBeHidden();
+  await page.evaluate(() => localStorage.setItem('fe-portrait-intro', '1'));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Command Center' })).toBeVisible();
+  await expect(intro).toHaveAttribute('data-act', '1');
+  await intro.getByRole('button', { name: 'Skip Intro' }).click();
   await expect(intro).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Command Center' })).toBeVisible();
 });
 
 test('runs solar, wind worker, battery and thermal calculations', async ({ page }) => {
