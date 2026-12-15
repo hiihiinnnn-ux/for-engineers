@@ -160,7 +160,7 @@ export function mockStream(language: 'ar' | 'en') {
   let closed = false;
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
-      await new Promise(resolve => setTimeout(resolve, 135));
+      await new Promise(resolve => setTimeout(resolve, 500));
       if (closed) return;
       if (index === frames.length) { controller.close(); return; }
       const frame = frames[index++];
