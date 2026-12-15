@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+
+// Existing product scenarios have already chosen independent exploration.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fe-guided-tour-v1', 'skipped'));
+});
 import { SignJWT } from 'jose';
 import { randomUUID } from 'node:crypto';
 

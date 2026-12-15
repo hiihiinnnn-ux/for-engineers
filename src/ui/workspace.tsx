@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { ArrowLeft, ArrowRight, CircleHelp, FlaskConical, Globe2, Grip, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Brand } from './brand';
 import { json, type Identity, type WorkspaceData } from './api';
 import { labViews, navGroups, stations, tr, type Language, type View } from './copy';
@@ -14,6 +14,7 @@ import { Projects, Results } from './workspace-tools';
 import type { AtlasHandoff } from '@/engineering/atlas';
 import type { DispatchSettings } from '@/engineering/dispatch';
 import type { GridDesign } from '@/engineering/grid';
+import { GuidedTour, TourWelcome, onboardingKey, rememberTour } from './tour/guided-tour';
 
 export type ResearchHandoff = string | { design: GridDesign; settings: DispatchSettings } | { atlas: AtlasHandoff };
 const Grid = dynamic(() => import('./grid').then(mod => mod.Grid), { ssr: false, loading: Loading });
@@ -72,7 +73,11 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
   const [identity, setIdentity] = useState<Identity>();
   const [data, setData] = useState<WorkspaceData>(empty);
   const [sheet, setSheet] = useState<'labs' | 'all' | null>(null);
-  const [guide, setGuide] = useState(false);
+  const [welcome, setWelcome] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [tourView, setTourView] = useState<View>('home');
+  const returnPosition = useRef({ scroll:0, focus:null as HTMLElement | null });
+  const choseOnboarding = useRef(false);
   const [handoff, setHandoff] = useState<ResearchHandoff | null>(null);
   const [error, setError] = useState(false);
   const [dismissLaunch, setDismissLaunch] = useState(false);
@@ -130,6 +135,12 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
   }
   useEffect(() => { void refresh(); }, []);
 
+  useEffect(() => {
+    if (!identity || launchFailed || safeView(initial) === 'home' || choseOnboarding.current) return;
+    try { if (localStorage.getItem(onboardingKey)) return; } catch { /* Invite without storage. */ }
+    setWelcome(true);
+  }, [identity, initial, launchFailed]);
+
   function closeSheet(restore = true) {
     setSheet(null);
     if (restore) requestAnimationFrame(() => sheetTrigger.current?.focus({ preventScroll: true }));
@@ -160,7 +171,31 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
 
   function finishIntro() {
     setIntro(null);
-    requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
+    let invite = !choseOnboarding.current;
+    try { invite = invite && !localStorage.getItem(onboardingKey); } catch { /* Invite without storage. */ }
+    setWelcome(invite);
+    if (!invite) requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
+  }
+
+  function startTour() {
+    returnPosition.current = { scroll:window.scrollY, focus:document.activeElement instanceof HTMLElement ? document.activeElement : null };
+    setWelcome(false); setSheet(null); setTourView('home'); setTour(true);
+  }
+
+  function finishTour(outcome: 'completed' | 'skipped') {
+    choseOnboarding.current = true;
+    rememberTour(outcome); setTour(false);
+    requestAnimationFrame(() => {
+      window.scrollTo({top:returnPosition.current.scroll,behavior:'instant'});
+      const focus=returnPosition.current.focus;
+      (focus?.isConnected ? focus : main.current)?.focus({preventScroll:true});
+    });
+  }
+
+  const showTourView = useCallback((destination: View) => setTourView(destination), []);
+  function dismissWelcome() {
+    choseOnboarding.current = true; rememberTour('skipped'); setWelcome(false);
+    requestAnimationFrame(() => main.current?.focus({preventScroll:true}));
   }
 
   function openSheet(event: React.MouseEvent<HTMLElement>, group: 'labs' | 'all') {
@@ -172,7 +207,6 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
     navigate('research');
   }
 
-  const props = { language, data, identity, refresh };
   const tabs: { id: 'home' | 'labs' | 'research' | 'projects' | 'all'; label: string; icon: typeof Grip; active?: boolean }[] = [
     { id: 'home', label: t('الرئيسية', 'Home'), icon: stations.home.icon, active: view === 'home' },
     { id: 'labs', label: t('المختبرات', 'Labs'), icon: FlaskConical, active: labViews.some(lab => lab === view) },
@@ -180,57 +214,71 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
     { id: 'projects', label: t('مشاريعي', 'Projects'), icon: stations.projects.icon, active: view === 'projects' },
     { id: 'all', label: t('المزيد', 'More'), icon: Grip, active: view === 'settings' || view === 'results' },
   ];
+  function renderScreen(destination: View, practice = false): ReactNode {
+  const props = { language, data, identity, refresh: practice ? async () => {} : refresh };
+  const researchAction = practice ? () => {} : askResearch;
+  const navigateAction = practice ? showTourView : navigate;
   let screen: ReactNode;
-  switch (view) {
-    case 'home': screen = <CommandCenter language={language} identity={identity} projects={data.projects} navigate={navigate} />; break;
+  switch (destination) {
+    case 'home': screen = <CommandCenter language={language} identity={identity} projects={data.projects} navigate={navigateAction} />; break;
     case 'solar': case 'wind': case 'battery': case 'thermal':
-      screen = <EngineeringLab {...props} lab={view} onResearch={askResearch} />; break;
-    case 'grid': screen = <Grid {...props} onResearch={askResearch} />; break;
-    case 'atlas': screen = <EnergyAtlas language={language} onResearch={input => askResearch({ atlas: input })} />; break;
-    case 'research': screen = <Research {...props} handoff={handoff} consumeHandoff={() => setHandoff(null)} />; break;
+      screen = <EngineeringLab {...props} lab={destination} onResearch={researchAction} />; break;
+    case 'grid': screen = <Grid {...props} onResearch={researchAction} />; break;
+    case 'atlas': screen = <EnergyAtlas language={language} onResearch={input => researchAction({ atlas: input })} />; break;
+    case 'research': screen = <Research {...props} handoff={practice ? null : handoff} consumeHandoff={() => { if (!practice) setHandoff(null); }} />; break;
     case 'projects': screen = <Projects {...props} localSession={localSession} />; break;
-    case 'results': screen = <Results {...props} onResearch={askResearch} />; break;
+    case 'results': screen = <Results {...props} onResearch={researchAction} />; break;
     case 'settings': screen = <>
       <h1 className="page-title">{t('الإعدادات', 'Settings')}</h1>
-      <section className="panel settings-panel">
+      <section className="panel settings-panel" data-tour="settings-tour">
         <h2>{t('لغة الواجهة', 'Interface language')}</h2>
         <div className="button-row"><button className={'button ' + (rtl ? 'primary' : 'quiet')} aria-pressed={rtl} onClick={() => chooseLanguage('ar')}>العربية</button><button className={'button ' + (!rtl ? 'primary' : 'quiet')} aria-pressed={!rtl} onClick={() => chooseLanguage('en')}>English</button></div>
         <h2>{t('المقدمة السينمائية', 'Cinematic introduction')}</h2>
         <button className="button quiet" onClick={() => setIntro('full')}>{t('أعد عرض المقدمة', 'Replay Intro')}</button>
+        <h2>{t('الجولة الهندسية', 'Engineering tour')}</h2>
+        <button className="button primary" onClick={startTour}>{t('أعد الجولة الهندسية', 'Replay Guided Tour')}</button>
         <h2>{t('الجلسة', 'Session')}</h2>
         <p>{identity?.name ?? t('تعمل حالياً بوضع الضيف.', 'You are browsing as a guest.')}</p>
         {identity?.localAllowed && !identity.authenticated && <button className="button primary" onClick={localSession}>{t('ابدأ جلسة تطوير محلية', 'Start local development session')}</button>}
       </section>
     </>; break;
   }
+  return screen;
+  }
 
   return <MotionConfig reducedMotion="user">
-    <div className="app-frame" inert={Boolean(intro || sheet)}>
+    <div className="app-frame" inert={Boolean(intro || sheet || welcome)}>
       <a className="skip-content" href="#workspace-main">{t('انتقل إلى المحتوى', 'Skip to content')}</a>
-      <header className="app-top">
+      <header className="app-top" inert={tour}>
         <button className="app-brand" onClick={() => navigate('home')} aria-label={t('العودة إلى مركز القيادة', 'Back to Command Center')}>
           <Brand compact /><span className={rtl ? 'wordmark arabic' : 'wordmark'}>{rtl ? 'هندِسها' : 'FOR ENGINEERS'}<b>.</b></span>
         </button>
         <div className="top-actions">
-          <button className="icon-button app-help" aria-label={t('دليل الاستخدام', 'Workspace guide')} aria-expanded={guide} onClick={() => setGuide(!guide)}><CircleHelp size={17} /></button>
+          <button className="icon-button app-help" aria-label={t('دليل الاستخدام', 'Workspace guide')} aria-haspopup="dialog" onClick={startTour}><CircleHelp size={17} /></button>
           <button className="icon-button app-language" onClick={() => chooseLanguage(rtl ? 'en' : 'ar')} aria-label={rtl ? 'English' : 'العربية'}><Globe2 size={16} /><span>{rtl ? 'EN' : 'ع'}</span></button>
           <button className="identity" onClick={() => navigate('settings')} aria-label={t('الجلسة والإعدادات', 'Session and settings')}><span className="avatar">{identity?.authenticated && identity.name ? [...identity.name][0].toUpperCase() : rtl ? 'هـ' : 'F'}</span></button>
         </div>
       </header>
       <main ref={main} className={'workspace screen-' + view} id="workspace-main" tabIndex={-1}>
-        {guide && <div className="notice" role="status"><CircleHelp size={18} />{t('ابدأ من مختبر، عدّل الافتراضات، ثم احفظ التجربة في مشروع عند توفر جلسة.', 'Open a lab, adjust the assumptions, then save the run to a project when signed in.')}<button className="icon-button" onClick={() => setGuide(false)} aria-label={t('إغلاق', 'Close')}><X size={16} /></button></div>}
         {launchFailed && !dismissLaunch && <div className="notice" role="status">{t('تعذر بدء الجلسة. افتح مساحة العمل مجدداً من التطبيق المضيف.', 'Could not start the session. Reopen the workspace from the host app.')}<button className="icon-button" onClick={() => setDismissLaunch(true)} aria-label={t('إغلاق', 'Close')}><X size={16} /></button></div>}
         {error && <div className="notice" role="status">{t('تعذر الاتصال بخدمة مساحة العمل.', 'The workspace service is unavailable.')}<button className="button quiet" onClick={refresh}>{t('أعد المحاولة', 'Retry')}</button></div>}
+        <div hidden={tour} inert={tour}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={view} className="screen-content" initial={{ opacity: 0, y: 13 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -7 }}
             onAnimationComplete={() => {
-              if (movingFocus.current && !sheet) { main.current?.focus({ preventScroll: true }); movingFocus.current = false; }
+              if (movingFocus.current && !sheet && !welcome && !tour) { main.current?.focus({ preventScroll: true }); movingFocus.current = false; }
             }} transition={{ duration: 0.19 }}>
-            {screen}
+            {renderScreen(view)}
           </motion.div>
         </AnimatePresence>
+        </div>
+        {tour && <div data-tour-surface="practice">
+          <AnimatePresence mode="wait" initial={false}><motion.div key={tourView} data-tour-view={tourView} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:.15}}>
+            {renderScreen(tourView,true)}
+          </motion.div></AnimatePresence>
+        </div>}
       </main>
-      <nav className="app-dock" aria-label={t('تنقل سريع', 'Quick navigation')}>
+      <nav className="app-dock" inert={tour} aria-label={t('تنقل سريع', 'Quick navigation')}>
         {tabs.map(({ id, label, icon: Icon, active }) => <button key={id}
           aria-current={active ? 'page' : undefined}
           aria-haspopup={id === 'labs' || id === 'all' ? 'dialog' : undefined}
@@ -242,6 +290,8 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
     </div>
     <AnimatePresence>{sheet && <NavigationSheet group={sheet} language={language} view={view} navigate={navigate} onClose={closeSheet} />}</AnimatePresence>
     {intro && <Intro mode={intro} language={language} name={identity?.authenticated ? identity.name : null} onFinish={finishIntro} />}
+    <AnimatePresence>{welcome && !intro && <TourWelcome language={language} start={startTour} dismiss={dismissWelcome} />}</AnimatePresence>
+    {tour && <GuidedTour language={language} onNavigate={showTourView} onFinish={finishTour} />}
   </MotionConfig>;
 }
 

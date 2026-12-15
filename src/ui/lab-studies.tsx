@@ -16,7 +16,7 @@ export function SolarInverterStudy({ values, dcKWp, language }: { values: Record
       cellTemperatureC: values.cellTemperatureC, temperatureCoefficientPerC: values.coefficientPct / 100,
       dcLossFraction: 1 - values.performanceRatio, inverterEfficiency: .96, inverterRatedKW: limit, durationHours: 1 });
   } catch { /* Values outside the step model's range cannot produce an estimate. */ }
-  return <details className="control-drawer lab-study">
+  return <details data-tour="inverter-study" className="control-drawer lab-study">
     <summary>{t('اختبر حد قدرة العاكس', 'Inverter clipping study')}<ChevronDown size={16} /></summary>
     <p>{t('فترة ثابتة مدتها ساعة واحدة، بكفاءة عاكس 96٪. يتغير الإشعاع الفعّال مع معامل الاتجاه.', 'One fixed hour with 96% inverter efficiency. The orientation factor scales effective irradiance.')}</p>
     <label className="field">{t('قدرة العاكس (kW)', 'Inverter limit (kW)')}<input type="number" dir="ltr" min="0" step="any" value={Number.isFinite(limit) ? limit : ''} onChange={event => setLimit(event.target.valueAsNumber)} /></label>
@@ -36,7 +36,7 @@ export function ThermalLayerStudy({ values, language }: { values: Record<string,
     output = layeredWall({ areaM2: values.area, sideAC: values.hotC, sideBC: values.coldC, durationHours: 1,
       layers: [{ thicknessM: values.thickness, conductivityWMK: values.conductivity }, { thicknessM: thickness, conductivityWMK: conductivity }] });
   } catch { /* Values outside the layered model's range cannot produce an estimate. */ }
-  return <details className="control-drawer lab-study">
+  return <details data-tour="layered-study" className="control-drawer lab-study">
     <summary>{t('أضف طبقة عازلة', 'Layered wall study')}<ChevronDown size={16} /></summary>
     <p>{t('تُضاف طبقة على التوالي باتجاه الوجه البارد. يفترض النموذج توصيلاً مستقراً.', 'Adds one layer in series toward the cold face. The model assumes steady conduction.')}</p>
     <div className="field-grid">

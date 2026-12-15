@@ -119,7 +119,7 @@ export function EnergyAtlas({ language, onResearch }: { language: Language; onRe
       <PageHeading title={tr(language, stations.atlas.name)} detail={t('إشعاع شمسي تاريخي حسب الموقع والسنة.', 'Explore historical solar irradiation by location and year.')} icon={Globe2} />
     </div>
     <div className="atlas-layout">
-      <form className="atlas-controls panel" onSubmit={load}>
+      <form data-tour="atlas-location" className="atlas-controls panel" onSubmit={load}>
         <h2><LocateFixed size={18} />{t('الموقع والسنة', 'Location and year')}</h2>
         <div className="atlas-places" aria-label={t('مواقع عراقية', 'Iraqi locations')}>
           {places.map(([id, ar, en, latitude, longitude]) => <button key={id} type="button" aria-pressed={id === active}
@@ -138,7 +138,7 @@ export function EnergyAtlas({ language, onResearch }: { language: Language; onRe
         <button className="button primary" aria-busy={busy} disabled={busy}><Globe2 size={16} />{busy ? t('جارٍ الاسترجاع', 'Retrieving data') : t('استرجع البيانات', 'Retrieve data')}</button>
       </form>
 
-      <div className="atlas-results" aria-busy={busy}>
+      <div data-tour="atlas-analysis" className="atlas-results" aria-busy={busy}>
         {problem && <p className="message error" role="alert"><TriangleAlert size={16} /> {problem === 'units'
           ? t('وحدات المزود غير معروفة. لم تُحسب المجاميع.', 'Provider units are unsupported. Totals were withheld.')
           : problem === 'quota' ? t('بلغ المزود حد الطلبات. أعد المحاولة لاحقاً.', 'The provider is rate-limiting requests. Retry later.')

@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useId, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Atom, ChartNoAxesCombined, ChevronDown, RotateCcw, Save, SlidersHorizontal } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { calculate, type Lab } from '@/engineering/labs';
@@ -77,14 +77,15 @@ export function PageHeading({ title, detail, icon: Icon }: { title: string; deta
 }
 
 function Graph({ points, description }: { points: number[][]; description: string }) {
+  const gradientId = useId();
   const maxX = Math.max(1, ...points.map(p => p[0]));
   const maxY = Math.max(...points.map(p => p[1]), Number.EPSILON);
   const coords = points.map(([x, y]) => (20 + 426 * x / maxX) + ',' + (147 - 123 * y / maxY)).join(' ');
   return <svg className="result-chart" role="img" aria-label={description} viewBox="0 0 466 168">
-    <defs><linearGradient id="curve-fill" x2="0" y2="1"><stop stopColor="#3478f6" stopOpacity=".36" /><stop offset="1" stopColor="#3478f6" stopOpacity="0" /></linearGradient></defs>
+    <defs><linearGradient id={gradientId} x2="0" y2="1"><stop stopColor="#3478f6" stopOpacity=".36" /><stop offset="1" stopColor="#3478f6" stopOpacity="0" /></linearGradient></defs>
     {[25, 65, 105, 147].map(y => <path key={y} d={'M20 ' + y + 'H446'} stroke="#223052" strokeDasharray="4 6" />)}
     {[20, 125, 232, 339, 446].map(x => <path key={x} d={'M' + x + ' 24V147'} stroke="#223052" strokeDasharray="4 6" />)}
-    <polygon points={'20,147 ' + coords + ' 446,147'} fill="url(#curve-fill)" />
+    <polygon points={'20,147 ' + coords + ' 446,147'} fill={'url(#' + gradientId + ')'} />
     <polyline points={coords} fill="none" stroke="#68b9ff" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
     <text x="20" y="163" fill="#94a3b8" fontSize="10">0</text><text x="446" y="163" fill="#94a3b8" textAnchor="end" fontSize="10">{maxX.toFixed(1)}</text>
     <text x="25" y="19" fill="#94a3b8" fontSize="10">{Number(maxY.toFixed(2))}</text>
@@ -94,6 +95,7 @@ function Graph({ points, description }: { points: number[][]; description: strin
 export function EngineeringLab({ lab, language, data, identity, refresh, onResearch }: {
   lab: Lab; language: Language; data: WorkspaceData; identity?: Identity; refresh: () => Promise<void>; onResearch: (payload: string) => void;
 }) {
+  const controlsId = useId();
   const definition = definitions[lab];
   const defaults = Object.fromEntries(definition.fields.map(([key, , , initial]) => [key, initial]));
   const [fields, setFields] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, String(v)])));
@@ -178,7 +180,7 @@ export function EngineeringLab({ lab, language, data, identity, refresh, onResea
   return <div className={'tone-' + lab + ' laboratory'}>
     <PageHeading title={tr(language, stations[lab].name)} detail={tr(language, stations[lab].desc)} icon={stations[lab].icon} />
     <div className="laboratory-layout">
-      <section className="model-stage" aria-label={t('عرض المحاكاة', 'Model visualization')}>
+      <section data-tour="lab-stage" className="model-stage" aria-label={t('عرض المحاكاة', 'Model visualization')}>
         <div className="model-grid" aria-hidden="true" />
         <div className="stage-rail"><span className="status-label"><span className="signal" />{t('نموذج تعليمي', 'EDUCATIONAL MODEL')}</span>
           <button className="icon-button" aria-label={t('أعد قيم المثال', 'Reset example values')} onClick={() => {
@@ -203,9 +205,9 @@ export function EngineeringLab({ lab, language, data, identity, refresh, onResea
         </div>
       </section>
 
-      <section className="lab-controls">
+      <section data-tour="lab-controls" className="lab-controls">
         <header><SlidersHorizontal size={18} /><h2>{t('معلمات النموذج', 'Model parameters')}</h2></header>
-        <div className="quick-controls">
+        <div id={controlsId} data-tour="lab-quick-controls" role="group" aria-label={t('معلمات سريعة', 'Quick model parameters')} className="quick-controls">
           {lab === 'battery' && <label className="quick-range"><span>{t('الزمن في المحاكاة', 'Elapsed model time')}<output dir="ltr">{number((timeline ?? 0) * batteryProgress / 100)} h · {number(currentSOC * 100)}%</output></span>
             <input type="range" min="0" max="100" value={batteryProgress} disabled={!timeline} dir="ltr" aria-label={t('الزمن في المحاكاة', 'Elapsed model time')} onChange={event => setBatteryProgress(event.target.valueAsNumber)} /></label>}
           {fastControls[lab].map(([key, min, max, step]) => {
@@ -232,7 +234,7 @@ export function EngineeringLab({ lab, language, data, identity, refresh, onResea
         {status === 'invalid' && <p className="message error" role="alert">{t('راجع نطاقات القيم وترتيبها. يعرض المشهد آخر قيم صالحة.', 'Check field ranges and ordering. The scene shows the last valid inputs.')}</p>}
       </section>
 
-      <section className="panel result-panel"><header className="panel-heading"><h2>{t('نتائج المحاكاة', 'Simulation output')}</h2></header>
+      <section data-tour="lab-results" className="panel result-panel"><header className="panel-heading"><h2>{t('نتائج المحاكاة', 'Simulation output')}</h2></header>
         <div className="metrics">{definition.metrics.map(([key, label, unit]) => <div className="metric" key={key}><span>{tr(language, label)}</span><strong dir="ltr">{number(outputs[key])}<small>{unit}</small></strong></div>)}</div>
         <div className="chart-caption">{chartLabel}</div>{points.length > 1 && <Graph points={points} description={chartLabel} />}
         {chargeLine && <details className="charge-details"><summary>{t('منحنى الشحن إلى الامتلاء', 'Charging profile to full capacity')}</summary><Graph points={chargeLine} description={t('نسبة الشحن حسب الزمن', 'State of charge (%) vs. time (h)')} /></details>}
