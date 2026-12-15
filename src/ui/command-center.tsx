@@ -48,7 +48,7 @@ export function CommandCenter({ language, identity, projects, navigate }: {
           <span className="signal" />{identity?.authenticated && identity.name ? t('أهلاً، ' + identity.name, 'Welcome, ' + identity.name) : t('أهلاً يا مهندس', 'Welcome, engineer')}
         </motion.p>
         <h1 id="command-title">{t('مركز القيادة', 'Command Center')}</h1>
-        <p className="world-slogan">{t('هندسة تتجاوز الحدود.', 'Engineering Beyond Limits.')}</p>
+        <p className="world-slogan">{'Engineering'}</p>
       </div>
       <div className="world-instrument">
         <div className="world-orbits" aria-hidden="true"><i /><i /><i /></div>

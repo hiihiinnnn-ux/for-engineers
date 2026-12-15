@@ -19,7 +19,7 @@ type CitationReport = { references: { id: string; doi: string }[]; audit: { cite
 type Msg = { role: 'user' | 'assistant'; text: string; state: string; usage?: { citations?: CitationReport } };
 type Summary = { id: string; title: string; projectId?: string };
 type Details = Summary & { note: string; messages: Msg[]; documents: { name: string; mime: string; bytes: number }[]; references: { doi: string; metadata: Paper }[] };
-type Cap = { enabled: boolean; mock?: boolean; formats: string[] };
+type Cap = { enabled: boolean; mock?: boolean; formats: string[]; reason?: 'session_required' | 'gateway_unavailable' };
 const unavailable: Cap = { enabled: false, formats: [] };
 const exactDOI = (doi: string) => 'https://doi.org/' + doi.split('/').map(encodeURIComponent).join('/');
 
@@ -39,6 +39,8 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
 }) {
   const t = (ar: string, en: string) => tr(language, [ar, en]);
   const [cap, setCap] = useState<Cap>(unavailable);
+  const [capCheck, setCapCheck] = useState(0);
+  const [checkingCap, setCheckingCap] = useState(true);
   const [list, setList] = useState<Summary[]>([]);
   const [selected, setSelected] = useState<Details>();
   const [project, setProject] = useState('');
@@ -66,10 +68,13 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
   }, [handoff, consumeHandoff]);
   useEffect(() => {
     let alive = true;
-    void json<Cap>('/api/research/chat').then(value => { if (alive) setCap(value); }).catch(() => {});
+    setCheckingCap(true);
+    void json<Cap>('/api/research/chat').then(value => { if (alive) setCap(value); })
+      .catch(() => { if (alive) setCap({ ...unavailable, reason: 'gateway_unavailable' }); })
+      .finally(() => { if (alive) setCheckingCap(false); });
     if (identity?.authenticated) void json<Summary[]>('/api/research').then(value => { if (alive) setList(value); }).catch(() => {});
     return () => { alive = false; };
-  }, [identity?.authenticated]);
+  }, [identity?.authenticated, capCheck]);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => { if (busy && end.current?.parentElement) end.current.parentElement.scrollTop = end.current.parentElement.scrollHeight; }, [busy, messages]);
 
@@ -98,15 +103,30 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
     const abort = new AbortController();
     controller.current = abort;
     const previous = messages;
-    setBusy(true); setStatus(''); setPrompt('');
-    setMessages([...previous, { role: 'user', text, state: 'complete' }, { role: 'assistant', text: '', state: 'streaming' }]);
+    let conversationId = selected?.id;
+    let started = false;
+    setBusy(true); setStatus('');
     let answer = '', reached = false;
     const update = (state: string, citations?: CitationReport) => setMessages([...previous, { role: 'user', text, state: 'complete' }, { role: 'assistant', text: answer, state, usage: { citations } }]);
     try {
       const attachment = file ? await inlineAttachment(file) : undefined;
+      if (!cap.mock && !conversationId) {
+        const created = await json<{ id: string }>('/api/research', {
+          action: 'create', title: Array.from(text).slice(0, 50).join('') || t('محادثة هندسية', 'Engineering conversation'),
+          projectId: null,
+        });
+        conversationId = created.id;
+        const detail = await json<Details>('/api/research?id=' + encodeURIComponent(conversationId));
+        active.current = conversationId;
+        setSelected(detail); setNote(detail.note);
+        setList(items => [{ id: detail.id, title: detail.title, projectId: detail.projectId }, ...items.filter(item => item.id !== detail.id)]);
+      }
+      started = true;
+      setPrompt('');
+      setMessages([...previous, { role: 'user', text, state: 'complete' }, { role: 'assistant', text: '', state: 'streaming' }]);
       const response = await fetch('/api/research/chat', {
         method: 'POST', signal: abort.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: selected?.id, prompt: text, language, attachment,
+        body: JSON.stringify({ id: conversationId, prompt: text, language, attachment,
           ...(scenario && ('atlas' in scenario ? { atlas: scenario.atlas } : { scenario })) }),
       });
       if (!response.ok || !response.body) {
@@ -125,9 +145,10 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
       if (!reached) throw new Error('Interrupted');
       setFile(undefined);
       setScenario(undefined);
-      if (selected) void json<Details>('/api/research?id=' + encodeURIComponent(selected.id))
+      if (conversationId) void json<Details>('/api/research?id=' + encodeURIComponent(conversationId))
         .then(detail => { if (active.current === detail.id) setSelected(detail); }).catch(() => {});
     } catch {
+      if (!started) { setPrompt(text); setStatus(t('تعذّر بدء المحادثة. حاول مرة أخرى.', 'Could not start the conversation. Try again.')); return; }
       update(abort.signal.aborted ? 'cancelled' : 'partial');
       setStatus(abort.signal.aborted ? t('توقّف البث.', 'Streaming stopped.') : t('انقطع الاتصال. يظهر النص الذي وصل.', 'Connection interrupted. Received text remains visible.'));
     } finally { setBusy(false); controller.current = null; }
@@ -214,7 +235,8 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
             <button className="button quiet" disabled={!messages.length && !note && !selected?.references.length} onClick={download}><Download size={16} />{t('صدّر الملخص', 'Export summary')}</button>
           </div>
           <div className="status-label inline-block"><span className="signal" />{cap.mock ? t('وضع اختبار محلي', 'LOCAL MOCK MODE')
-            : cap.enabled ? t('الذكاء الهندسي متاح', 'RESEARCH AI AVAILABLE') : t('الذكاء الهندسي غير متاح حالياً', 'RESEARCH AI UNAVAILABLE')}</div>
+            : checkingCap ? t('جارٍ التحقق من الاتصال…', 'Checking connection…') : cap.enabled ? t('الذكاء الهندسي متاح', 'RESEARCH AI AVAILABLE') : t('الذكاء الهندسي غير متاح حالياً', 'RESEARCH AI UNAVAILABLE')}</div>
+          {!cap.enabled && !checkingCap && <div className="button-row"><p>{cap.reason === 'session_required' ? t('افتح الخدمة مجدداً من الصف لتسجيل الدخول.', 'Reopen the service from Alsaf to sign in.') : t('تعذر الاتصال بمحرك الذكاء. أعد المحاولة.', 'Could not connect to the AI engine. Try again.')}</p><button type="button" className="button quiet" onClick={() => setCapCheck(value => value + 1)}>{t('إعادة التحقق', 'Retry connection')}</button></div>}
           {messages.length ? <div className="research-messages">{messages.map((message, index) => <article className={'research-message ' + message.role} key={index}>
             <strong>{message.role === 'user' ? t('أنت', 'You') : t('تفسير مولّد', 'AI interpretation')}</strong>
             {message.text ? <div dir="auto"><ReactMarkdown skipHtml remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[[rehypeKatex, { trust: false, maxExpand: 300, maxSize: 12 }]]}
@@ -238,9 +260,9 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
                 {'atlas' in scenario ? t('تحليل أطلس الطاقة', 'Energy Atlas analysis') : t('سيناريو توزيع الطاقة', 'Energy dispatch scenario')}<X size={16} /></button>}
             </motion.div>}
             {status && <p className="message" role="status">{status}</p>}
-            {cap.enabled && identity?.authenticated && !cap.mock && !selected && <p>{t('ابدأ محادثة محفوظة أولاً.', 'Create or select a saved conversation to begin.')}</p>}
+            {cap.enabled && !cap.mock && !selected && <p>{t('ستُحفظ محادثتك تلقائياً عند إرسال أول سؤال.', 'Your first question automatically starts a saved conversation.')}</p>}
             <div className="button-row">
-              <button className="button primary" disabled={!cap.enabled || (!cap.mock && !selected) || busy || !prompt.trim()} aria-busy={busy}><Send size={17} />{t('أرسل السؤال', 'Send question')}</button>
+              <button className="button primary" disabled={!cap.enabled || checkingCap || busy || !prompt.trim()} aria-busy={busy}><Send size={17} />{t('أرسل السؤال', 'Send question')}</button>
               {controller.current && <button type="button" className="button quiet" onClick={() => controller.current?.abort()}><Square size={14} />{t('أوقف البث', 'Stop streaming')}</button>}
             </div>
           </form>

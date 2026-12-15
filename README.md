@@ -1,6 +1,6 @@
 # For Engineers
 
-**Engineering Beyond Limits.**
+**Engineering**
 
 An immersive engineering workspace for scientific research, renewable energy simulation, interactive laboratories, and intelligent engineering workflows.
 

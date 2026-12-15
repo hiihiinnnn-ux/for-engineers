@@ -1,6 +1,6 @@
 # For Engineers — design direction
 
-Engineering Beyond Limits. An independent scientific workspace for engineers, with initial focus on renewable energy. Arabic-first and English, mobile-first, accessible and high-performance. Public identity must be independent; no partner names or confidential integration assets in public documentation.
+Engineering An independent scientific workspace for engineers, with initial focus on renewable energy. Arabic-first and English, mobile-first, accessible and high-performance. Public identity must be independent; no partner names or confidential integration assets in public documentation.
 
 ## Experience
 - Palette: midnight blue, graphite, steel, ice, electric blue, crimson. Blue → grey → red cinematic gradient. Never green as a brand accent. Accessible contrast, red reserved for danger in data semantics.

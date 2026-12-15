@@ -315,3 +315,20 @@ input[type=checkbox] { min-height: auto; }
   .portrait-intro .intro-bloom,.portrait-intro .intro-horizon { animation: none!important; }
   .lab-track { scroll-behavior: auto!important; }
 }
+
+/* Keep native number inputs inside their grid tracks on iOS WebKit, including RTL. */
+.field-grid, .field, .grid-tools, .grid-controls, .input-unit { min-inline-size: 0; max-inline-size: 100%; }
+.field { grid-template-columns: minmax(0, 1fr); }
+.field > input:not([type=checkbox]):not([type=range]):not([type=file]),
+.field > select, .field > textarea, .field .input-unit > input {
+  display: block; box-sizing: border-box; inline-size: 100%; width: 100%;
+  min-inline-size: 0; min-width: 0; max-inline-size: 100%; max-width: 100%;
+  justify-self: stretch; margin: 0;
+}
+.field input[type=number] {
+  -webkit-appearance: none; appearance: none;
+  direction: ltr; text-align: start; unicode-bidi: isolate;
+}
+.field input[type=number]::-webkit-inner-spin-button,
+.field input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+@media (max-width: 340px) { .field-grid { grid-template-columns: minmax(0, 1fr); } }

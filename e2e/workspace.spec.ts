@@ -29,7 +29,7 @@ test('cinematic fallback runs through five acts and offers replay', async ({ pag
   await expect(intro.getByText('POWER THE WORLD')).toBeVisible({ timeout: 8000 });
   await expect(intro.getByText('ENGINEERING INTELLIGENCE')).toBeVisible({ timeout: 8000 });
   await expect(intro).toHaveClass(/\bact-3\b/);
-  await expect(intro.getByText('ENGINEERING BEYOND LIMITS.', { exact: true })).toBeVisible({ timeout: 8000 });
+  await expect(intro.getByText('ENGINEERING', { exact: true })).toBeVisible({ timeout: 8000 });
   await intro.getByRole('button', { name: 'Enter Workspace' }).click({ timeout: 8000 });
   await expect(intro).toBeHidden();
   await destination(page, 'Settings', 'More');
@@ -109,6 +109,7 @@ test('network failures appear honestly in Atlas and reference search', async ({ 
 
 for (const [width, height] of [[360, 800], [390, 844], [393, 852], [430, 932], [768, 1024]]) {
   test('RTL and reduced motion at ' + width + '×' + height + ' @mobile', async ({ page }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');

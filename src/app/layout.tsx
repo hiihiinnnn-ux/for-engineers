@@ -11,7 +11,7 @@ import '../styles/signature-controls.css';
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#060910' };
 
 export const metadata: Metadata = {
-  title: 'For Engineers — Engineering Beyond Limits',
+  title: 'For Engineers — Engineering',
   description: 'An immersive engineering workspace for scientific research, renewable energy simulation, interactive laboratories, and intelligent engineering workflows.',
   applicationName: 'For Engineers',
   icons: { icon: '/mark.svg' },

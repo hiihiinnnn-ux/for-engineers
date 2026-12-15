@@ -25,11 +25,11 @@ export async function GET(request: Request) {
   try {
     if (useMock()) return privateJson({ enabled: true, mock: true, formats: [] });
     const session = await currentSession();
-    if (!session?.user.externalId) return privateJson({ enabled: false, formats: [] });
+    if (!session?.user.externalId) return privateJson({ enabled: false, formats: [], reason: 'session_required' });
     const capabilities = await getCapabilities(request.signal);
     return privateJson({ enabled: true, mock: false, formats: formats(capabilities) });
   } catch {
-    return privateJson({ enabled: false, formats: [] });
+    return privateJson({ enabled: false, formats: [], reason: 'gateway_unavailable' });
   }
 }
 

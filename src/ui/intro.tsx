@@ -84,7 +84,7 @@ export function Intro({ mode, language, name, onFinish }: { mode: 'full' | 'shor
     <AnimatePresence mode="wait">
       <motion.div className="intro-copy" key={act < 3 ? act : 'identity'} initial={reduced ? false : { opacity: 0, y: 28, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -16 }} transition={{ duration: reduced ? 0 : 0.55 }}>
         {act < 3 ? <h1>{tr(language, captions[act])}</h1>
-          : <><div className="intro-emblem"><i /><i /><Brand compact /></div><h1 dir={language === 'ar' ? 'rtl' : 'ltr'}>{t('هندِسها', 'FOR ENGINEERS')}<span>.</span></h1><p dir="ltr">ENGINEERING BEYOND LIMITS.</p>
+          : <><div className="intro-emblem"><i /><i /><Brand compact /></div><h1 dir={language === 'ar' ? 'rtl' : 'ltr'}>{t('هندِسها', 'FOR ENGINEERS')}<span>.</span></h1><p dir="ltr">ENGINEERING</p>
             {name && <p className="intro-greeting">{t('أهلاً، ' + name, 'Welcome, ' + name)}</p>}
             {act === 4 && <motion.button className="button primary enter-button" onClick={() => setLeaving(true)} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{t('ادخل مساحة العمل', 'Enter Workspace')}<ArrowRight size={18} /></motion.button>}</>}
       </motion.div>
