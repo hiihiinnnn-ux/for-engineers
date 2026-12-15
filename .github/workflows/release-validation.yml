@@ -1,0 +1,50 @@
+name: Release validation
+on:
+  pull_request:
+  push:
+    branches: [main, 'release/**', 'feat/engineering-foundation']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: for_engineers_ci
+          POSTGRES_USER: engineering_ci
+          POSTGRES_PASSWORD: disposable-ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://engineering_ci:disposable-ci-only@localhost:5432/for_engineers_ci?schema=public
+      DIRECT_DATABASE_URL: postgresql://engineering_ci:disposable-ci-only@localhost:5432/for_engineers_ci?schema=public
+      FE_E2E_DATABASE_URL: postgresql://engineering_ci:disposable-ci-only@localhost:5432/for_engineers_ci?schema=public
+      FE_E2E_WEBKIT: '1'
+      FE_ENABLE_GATEWAY: '0'
+      FE_ENABLE_WIDGET: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:core
+      - run: npm test
+      - run: npm run db:migrate
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:e2e
+      - name: Production dependency advisory scan
+        run: npm audit --omit=dev --audit-level=high

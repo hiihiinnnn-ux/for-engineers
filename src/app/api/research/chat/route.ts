@@ -6,12 +6,16 @@ import { body, checkOrigin, HttpError, privateJson, problem } from '@/server/htt
 import { attachmentSchema, formats, getCapabilities, mockStream, normalize, startInference, useMock, verifiedBytes, type Usage } from '@/server/research/gateway';
 import { auditCitations, gridEvidence, normalizeDoi, prepareResearchTurn, type Paper } from '@core/research-intelligence';
 import { dispatchScenario, modelDispatch } from '@/engineering/dispatch';
+import { atlasHandoffSchema } from '@/engineering/atlas';
+import { estimateHorizontalPV } from '@/engineering/energy-data.mjs';
+import { atlas } from '@/server/energy/atlas';
 
 const message = z.strictObject({
   id: z.uuid().optional(), prompt: z.string().trim().min(1).max(10_000),
   language: z.enum(['ar', 'en']), attachment: attachmentSchema.optional(),
   scenario: dispatchScenario.optional(),
-});
+  atlas: atlasHandoffSchema.optional(),
+}).refine(input => !input.scenario || !input.atlas);
 
 const bibliographicRecord = z.object({ title: z.string().max(1500), authors: z.array(z.string().max(300)).max(30),
   year: z.number().int().nullable(), retrievedAt: z.string().max(40).optional() });
@@ -48,6 +52,14 @@ export async function POST(request: Request) {
     if (input.scenario) {
       try { simulation = gridEvidence(modelDispatch(input.scenario.design, input.scenario.settings)); }
       catch { throw new HttpError(400, 'invalid_scenario'); }
+    }
+    let historicalAtlas: object | undefined;
+    if (input.atlas) {
+      const { location, capacityKWp, performanceRatio } = input.atlas;
+      const { rows: _, ...validated } = await atlas(location, signal);
+      historicalAtlas = { ...validated, horizontalPV: estimateHorizontalPV(validated.summary, capacityKWp, performanceRatio),
+        limitations: ['Historical horizontal irradiation, not live weather.', 'Incomplete periods have no totals or PV estimates.',
+          'Horizontal-array screening only. No hourly wind generation or tilted-array yield.'] };
     }
     let evidencePapers: Paper[] = [];
     let history: { role: 'user' | 'assistant'; content: string }[] = [];
@@ -90,7 +102,7 @@ export async function POST(request: Request) {
     }
 
     const prepared = prepareResearchTurn({ question: input.prompt, language: input.language, papers: evidencePapers,
-      simulation, maxQuestionChars: 10_000, maxContextChars: 29_000 });
+      simulation, atlas: historicalAtlas, maxQuestionChars: 10_000, maxContextChars: 29_000 });
     const upstream = mock ? mockStream(input.language) : await startInference(session!.user.externalId!, cap!, history, prepared.message.content, signal, input.attachment, true);
     const encoder = new TextEncoder();
     let cancelled = false, answer = '';

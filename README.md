@@ -50,3 +50,7 @@ Set FE_E2E_WEBKIT=1 to add iPhone-profile WebKit coverage. To exercise persisten
 The core suite includes the scientific engine, research intelligence and the internal evaluation framework. Use the evaluation package’s fixture demo for a local run without inference.
 
 The production build is compatible with Vercel. Apply migrations as a separate release operation using the direct PostgreSQL connection. See [contribution workflow](CONTRIBUTING.md) and [agent guidance](AGENTS.md).
+
+## Release checks
+
+See [release readiness](docs/RELEASE-READINESS.md), [historical data analysis](docs/ENERGY-DATA.md), and [EL signature controls](docs/SIGNATURE-CONTROLS.md). The release validation workflow uses a disposable PostgreSQL service and does not call billable AI or modify live databases. `node scripts/smoke-preview.mjs https://<preview>.vercel.app` verifies the deployed public surface and live historical data providers after a preview is ready.

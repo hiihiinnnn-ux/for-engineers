@@ -10,13 +10,15 @@ import { labViews, navGroups, stations, tr, type Language, type View } from './c
 import { CommandCenter } from './command-center';
 import { Intro } from './intro';
 import { EngineeringLab } from './labs';
-import { DataView, Projects, Results } from './workspace-tools';
+import { Projects, Results } from './workspace-tools';
+import type { AtlasHandoff } from '@/engineering/atlas';
 import type { DispatchSettings } from '@/engineering/dispatch';
 import type { GridDesign } from '@/engineering/grid';
 
-export type ResearchHandoff = string | { design: GridDesign; settings: DispatchSettings };
+export type ResearchHandoff = string | { design: GridDesign; settings: DispatchSettings } | { atlas: AtlasHandoff };
 const Grid = dynamic(() => import('./grid').then(mod => mod.Grid), { ssr: false, loading: Loading });
 const Research = dynamic(() => import('./research').then(mod => mod.Research), { ssr: false, loading: Loading });
+const EnergyAtlas = dynamic(() => import('./energy-atlas').then(mod => mod.EnergyAtlas), { ssr: false, loading: Loading });
 const empty: WorkspaceData = { projects: [], runs: [] };
 
 function Loading() {
@@ -182,7 +184,7 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
     case 'solar': case 'wind': case 'battery': case 'thermal':
       screen = <EngineeringLab {...props} lab={view} onResearch={askResearch} />; break;
     case 'grid': screen = <Grid {...props} onResearch={askResearch} />; break;
-    case 'atlas': screen = <DataView language={language} />; break;
+    case 'atlas': screen = <EnergyAtlas language={language} onResearch={input => askResearch({ atlas: input })} />; break;
     case 'research': screen = <Research {...props} handoff={handoff} consumeHandoff={() => setHandoff(null)} />; break;
     case 'projects': screen = <Projects {...props} localSession={localSession} />; break;
     case 'results': screen = <Results {...props} onResearch={askResearch} />; break;

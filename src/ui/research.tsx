@@ -106,7 +106,8 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
       const attachment = file ? await inlineAttachment(file) : undefined;
       const response = await fetch('/api/research/chat', {
         method: 'POST', signal: abort.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: selected?.id, prompt: text, language, attachment, scenario }),
+        body: JSON.stringify({ id: selected?.id, prompt: text, language, attachment,
+          ...(scenario && ('atlas' in scenario ? { atlas: scenario.atlas } : { scenario })) }),
       });
       if (!response.ok || !response.body) {
         setPrompt(text); setMessages(previous);
@@ -233,7 +234,8 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
               <input key={file ? 'attached' : 'empty'} type="file" accept={cap.formats.join(',')} onChange={e => setFile(e.target.files?.[0])} /></label>}
             {(file || scenario) && <motion.div className="evidence-ticket" initial={{ opacity: 0, y: 9 }} animate={{ opacity: 1, y: 0 }}>
               {file && <button type="button" className="button quiet" onClick={() => setFile(undefined)}><FileUp size={16} />{file.name}<X size={16} /></button>}
-              {scenario && <button type="button" className="button quiet" onClick={() => setScenario(undefined)}><FlaskConical size={16} />{t('سيناريو توزيع الطاقة', 'Energy dispatch scenario')}<X size={16} /></button>}
+              {scenario && <button type="button" className="button quiet" onClick={() => setScenario(undefined)}><FlaskConical size={16} />
+                {'atlas' in scenario ? t('تحليل أطلس الطاقة', 'Energy Atlas analysis') : t('سيناريو توزيع الطاقة', 'Energy dispatch scenario')}<X size={16} /></button>}
             </motion.div>}
             {status && <p className="message" role="status">{status}</p>}
             {cap.enabled && identity?.authenticated && !cap.mock && !selected && <p>{t('ابدأ محادثة محفوظة أولاً.', 'Create or select a saved conversation to begin.')}</p>}

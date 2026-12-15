@@ -5,6 +5,8 @@ import '@fontsource-variable/noto-sans-arabic';
 import 'katex/dist/katex.min.css';
 import './globals.css';
 import '../styles/portrait.css';
+import '../styles/atlas.css';
+import '../styles/signature-controls.css';
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#060910' };
 
