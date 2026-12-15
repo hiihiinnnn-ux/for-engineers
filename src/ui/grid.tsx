@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  applyEdgeChanges, applyNodeChanges, Background, Controls, Handle, Position, ReactFlow, useNodesInitialized, useReactFlow,
+  applyEdgeChanges, applyNodeChanges, Background, Controls, Handle, Position, ReactFlow,
   type Connection, type Edge, type Node, type NodeProps, type OnEdgesChange, type OnNodesChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -25,18 +25,6 @@ function EnergyNode({ data }: NodeProps<GridNode>) {
   return <div className={'grid-node component-' + data.kind}><Handle type="target" position={Position.Left} /><Icon size={24} /><div><strong>{data.label}</strong><small dir="ltr">{data.kw} kW</small></div><Handle type="source" position={Position.Right} /></div>;
 }
 const nodeTypes = { energy: EnergyNode };
-
-function FitMeasuredGrid() {
-  const ready = useNodesInitialized();
-  const { fitView } = useReactFlow();
-  useEffect(() => {
-    if (!ready) return;
-    // Fitting within ResizeObserver delivery can resize observed nodes in WebKit.
-    const frame = requestAnimationFrame(() => { void fitView({ padding:.14, duration:0 }); });
-    return () => cancelAnimationFrame(frame);
-  }, [ready, fitView]);
-  return null;
-}
 
 export function Grid({ language, data, identity, refresh, onResearch }: { language: Language; data: WorkspaceData; identity?: Identity; refresh: () => Promise<void>; onResearch: (payload: ResearchHandoff) => void }) {
   const t = (ar: string, en: string) => tr(language, [ar, en]);
@@ -116,14 +104,14 @@ export function Grid({ language, data, identity, refresh, onResearch }: { langua
           .map(([key, label]) => <div className="metric" key={key}><span>{label}</span><strong dir="ltr">{Number(totals[key].toFixed(3))}<small>kW</small></strong></div>)}
       </div>
       <div className="grid-editor" dir="ltr">
-        <ReactFlow<GridNode, Edge> key={fitKey} colorMode="dark" nodes={nodes} edges={edges} nodeTypes={nodeTypes}
+        <ReactFlow<GridNode, Edge> key={fitKey} colorMode="dark" nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding:.14 }}
           minZoom={0.2} maxZoom={2.3} nodesConnectable onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
           onNodesDelete={deleted => {
             const ids = new Set(deleted.map(node => node.id));
             setEdges(current => current.filter(edge => !ids.has(edge.source) && !ids.has(edge.target)));
           }}
           onConnect={connect} onNodeClick={(_, node) => setSelected(node.id)}
-          aria-label={t('مخطط شبكة الطاقة', 'Energy grid diagram')}><FitMeasuredGrid /><Background gap={23} color="#3b4d6d" /><Controls /></ReactFlow>
+          aria-label={t('مخطط شبكة الطاقة', 'Energy grid diagram')}><Background gap={23} color="#3b4d6d" /><Controls /></ReactFlow>
       </div>
       <div className="grid-tools grid-add">
         <label className="field"><span>{t('نوع المكوّن', 'Component type')}</span><select value={kind} onChange={event => setKind(event.target.value as GridKind)}>
