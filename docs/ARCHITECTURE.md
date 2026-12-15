@@ -38,3 +38,5 @@ Research references are retrieved and rechecked by DOI with Crossref. Comparison
 - Private contracts and credentials belong outside source control. For registered environments, configure access logs and telemetry to omit query strings on launch boundaries. Configure an exact HTTPS application origin and a dedicated migration connection where applicable.
 
 - Widget publishing uses the dedicated server-side `ALSAF_WIDGET_KEY`, existing `MINI_APP_ID` and `HOST_API_URL`. Only verified Alsaf administrator sessions may queue and flush global, non-personal widgets through same-origin POST requests. Batch publishing and unattended job access are not exposed. The durable outbox preserves validation, deduplication, leasing and bounded retry behavior. No additional widget configuration or job credential is required.
+
+Research chat supports general educational explanations and related study questions without requiring bookmarked sources. For specific scholarly findings, measurements or claims about supplied evidence, it distinguishes verified evidence from general knowledge and does not invent references. No external web-search capability is implied.

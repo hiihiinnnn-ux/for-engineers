@@ -21,3 +21,5 @@ test('prepare gateway-compatible turn and label evidence',async()=>{const papers
 test('bound context instead of silently truncating prompt',()=>assert.throws(()=>prepareResearchTurn({question:'x'.repeat(2000),maxContextChars:1000}),/budget/));
 test('flag unknown citations and dedupe',()=>assert.deepEqual(auditCitations('text [S1] [S1] [S9] [D2]',['S1','D2']).unknown,['S9']));
 test('missing citations and human review',()=>assert.deepEqual(auditCitations('no sources',[]),{cited:[],unknown:[],missing:true,requiresHumanReview:true}));
+
+test('ordinary educational questions are answerable without supplied references',()=>{for(const question of ['شنو يعني هندسة؟','شنو يعني طاقة؟','What is engineering?','Hello']){const t=prepareResearchTurn({question,language:question.charCodeAt(0)>127?'ar':'en'});assert.match(t.message.content,/even when the evidence JSON is empty/);assert.match(t.message.content,/Do not require citations for general educational explanations/);assert.match(t.message.content,/Do not invent papers, DOIs/);assert.equal(t.references.length,0);assert.equal(t.documentIds.length,0);}});
