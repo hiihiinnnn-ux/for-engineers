@@ -208,12 +208,13 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
     navigate('research');
   }
 
+  const visibleView = tour ? tourView : view;
   const tabs: { id: 'home' | 'labs' | 'research' | 'projects' | 'all'; label: string; icon: typeof Grip; active?: boolean }[] = [
-    { id: 'home', label: t('الرئيسية', 'Home'), icon: stations.home.icon, active: view === 'home' },
-    { id: 'labs', label: t('المختبرات', 'Labs'), icon: FlaskConical, active: labViews.some(lab => lab === view) },
-    { id: 'research', label: t('الأبحاث', 'Research'), icon: stations.research.icon, active: view === 'research' },
-    { id: 'projects', label: t('مشاريعي', 'Projects'), icon: stations.projects.icon, active: view === 'projects' },
-    { id: 'all', label: t('المزيد', 'More'), icon: Grip, active: view === 'settings' || view === 'results' },
+    { id: 'home', label: t('الرئيسية', 'Home'), icon: stations.home.icon, active: visibleView === 'home' },
+    { id: 'labs', label: t('المختبرات', 'Labs'), icon: FlaskConical, active: labViews.some(lab => lab === visibleView) },
+    { id: 'research', label: t('الأبحاث', 'Research'), icon: stations.research.icon, active: visibleView === 'research' },
+    { id: 'projects', label: t('مشاريعي', 'Projects'), icon: stations.projects.icon, active: visibleView === 'projects' },
+    { id: 'all', label: t('المزيد', 'More'), icon: Grip, active: visibleView === 'settings' || visibleView === 'results' },
   ];
   function renderScreen(destination: View, practice = false): ReactNode {
   const props = { language, data, identity, refresh: practice ? async () => {} : refresh };
@@ -260,12 +261,12 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
           <button className="identity" onClick={() => navigate('settings')} aria-label={t('الجلسة والإعدادات', 'Session and settings')}><span className="avatar">{identity?.authenticated && identity.name ? [...identity.name][0].toUpperCase() : rtl ? 'هـ' : 'F'}</span></button>
         </div>
       </header>
-      <main ref={main} className={'workspace screen-' + view} id="workspace-main" tabIndex={-1}>
+      <main ref={main} className={'workspace screen-' + visibleView} id="workspace-main" tabIndex={-1}>
         {launchFailed && !dismissLaunch && <div className="notice" role="status">{t('تعذر بدء الجلسة. افتح مساحة العمل مجدداً من التطبيق المضيف.', 'Could not start the session. Reopen the workspace from the host app.')}<button className="icon-button" onClick={() => setDismissLaunch(true)} aria-label={t('إغلاق', 'Close')}><X size={16} /></button></div>}
         {error && <div className="notice" role="status">{t('تعذر الاتصال بخدمة مساحة العمل.', 'The workspace service is unavailable.')}<button className="button quiet" onClick={refresh}>{t('أعد المحاولة', 'Retry')}</button></div>}
         <div hidden={tour} inert={tour}>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={view} className="screen-content" initial={{ opacity: 0, y: 13 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -7 }}
+          <motion.div key={view} className="screen-content" initial={reduced ? false : { opacity: 0, y: 13 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? { opacity:1 } : { opacity: 0, y: -7 }}
             onAnimationComplete={() => {
               if (movingFocus.current && !sheet && !welcome && !tour) { main.current?.focus({ preventScroll: true }); movingFocus.current = false; }
             }} transition={{ duration: reduced ? 0 : 0.19 }}>

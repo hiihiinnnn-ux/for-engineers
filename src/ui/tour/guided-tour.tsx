@@ -17,9 +17,9 @@ export function TourWelcome({ language, start, dismiss }: { language: Language; 
   const reduced = useReducedMotion();
   const t = (ar: string, en: string) => tr(language, [ar,en]);
   useEffect(() => { focus.current?.focus(); }, []);
-  return <motion.div className="tour-welcome-shade" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration:reduced?0:.2 }}>
+  return <motion.div className="tour-welcome-shade" initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration:reduced?0:.2 }}>
     <motion.section className="tour-welcome" role="dialog" aria-modal="true" aria-labelledby="tour-welcome-title" aria-describedby="tour-welcome-description"
-      initial={{ opacity: 0, y: reduced?0:24 }} animate={{ opacity: 1, y: 0 }} transition={{duration:reduced?0:.3}}
+      initial={reduced ? false : { opacity: 0, y:24 }} animate={{ opacity: 1, y: 0 }} transition={{duration:reduced?0:.3}}
       onKeyDown={event => {
         if (event.key === 'Escape') dismiss();
         if (event.key === 'Tab') {
@@ -201,14 +201,14 @@ export function GuidedTour({ language, onNavigate, onFinish }: {
       <div className="tour-blocker" style={{ top:hole.top,left:hole.left+hole.width,right:0,height:hole.height }} />
       <div className="tour-blocker" style={{ top:hole.top+hole.height,left:0,right:0,bottom:0 }} />
     </> : <div className="tour-blocker" style={{ inset:0 }} />}
-    {rect && <motion.div className="tour-spotlight" data-tour-target={rect.key} aria-hidden="true" animate={{ top:rect.top,left:rect.left,width:rect.width,height:rect.height }}
+    {rect && <motion.div className="tour-spotlight" initial={false} data-tour-target={rect.key} aria-hidden="true" animate={{ top:rect.top,left:rect.left,width:rect.width,height:rect.height }}
       transition={{ duration:reduced?0:.23 }} />}
-    <motion.section ref={card} className="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-description" aria-owns={owned}
+    <section ref={card} className="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-description" aria-owns={owned}
       style={{ top:`max(${top}px, env(safe-area-inset-top, 0px))`, left, width:cardWidth, maxHeight:`calc(${bounds.height-68}px - env(safe-area-inset-top, 0px))` }}
-      animate={{ opacity:1 }} initial={{ opacity:0 }} transition={{duration:reduced?0:.18}} data-overlap={cardOverlaps}>
+      data-overlap={cardOverlaps}>
       <header><span>{tr(language,step.chapter)}</span><button ref={startButton} className="icon-button" aria-label={t('اخرج من الجولة', 'Exit tour')} onClick={() => onFinish('skipped')}><X size={18} /></button></header>
       <div className="tour-progress" role="progressbar" aria-label={t('تقدم الجولة', 'Tour progress')} aria-valuemin={1} aria-valuemax={tourSteps.length} aria-valuenow={index+1}>
-        <motion.span animate={{ width:((index+1)/tourSteps.length*100)+'%' }} transition={{ duration:reduced?0:.2 }} />
+        <motion.span initial={false} animate={{ width:((index+1)/tourSteps.length*100)+'%' }} transition={{ duration:reduced?0:.2 }} />
       </div>
       <div className="tour-step-copy" key={index} aria-live="polite" aria-atomic="true">
         <span className="tour-step-count">{index+1} / {tourSteps.length}</span>
@@ -226,6 +226,6 @@ export function GuidedTour({ language, onNavigate, onFinish }: {
       <footer><button className="button quiet" disabled={!index} onClick={() => setIndex(n=>Math.max(0,n-1))}><Back size={15} />{t('السابق','Previous')}</button>
         <button className="button primary" onClick={() => index===tourSteps.length-1 ? onFinish('completed') : setIndex(n=>Math.min(tourSteps.length-1,n+1))}>{index===tourSteps.length-1 ? t('إنهاء الجولة','Finish tour') : t('التالي','Next')}<Forward size={15} /></button></footer>
       <button className="tour-skip" onClick={() => onFinish('skipped')}>{t('تخطَّ الجولة','Skip tour')}</button>
-    </motion.section>
+    </section>
   </div>;
 }

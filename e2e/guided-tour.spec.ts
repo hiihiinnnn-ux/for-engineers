@@ -74,6 +74,9 @@ for (const width of [320,360,390,393,430,768]) {
         await expect(card).toHaveCSS('opacity','1');
         await inBounds(page);
         await expect(page.locator('html')).toHaveAttribute('dir',ar?'rtl':'ltr');
+        const tab = step.view==='home' ? ['الرئيسية','Home'] : step.view==='research' ? ['الأبحاث','Research']
+          : step.view==='projects' ? ['مشاريعي','Projects'] : ['settings','results'].includes(step.view) ? ['المزيد','More'] : ['المختبرات','Labs'];
+        await expect(page.locator('.app-dock button[aria-current="page"]')).toHaveText(tab[ar?0:1]);
         if (index===3) {
           await card.getByRole('button',{name:ar?'جرّب الأداة · اختياري':'Try the control · optional'}).click();
           const slider=page.locator('[data-tour-surface] input[type=range]').first();
