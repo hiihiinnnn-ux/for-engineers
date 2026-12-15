@@ -138,3 +138,13 @@ test('engineering responses respect the gateway ceiling up to 2048 output tokens
   const capability = await getCapabilities(new AbortController().signal);
   expect(JSON.parse(inferenceBody(appId, user, capability, [], 'Explain')).max_tokens).toBe(2048);
 });
+
+test('default discovery widget uses minimal host v1 fields without duplicate service identity', async () => {
+  const { discoveryWidget } = await import('@/server/widgets/default');
+  expect(widgetPayload.safeParse(discoveryWidget).success).toBe(true);
+  expect(discoveryWidget.batch_id).toBeNull();
+  expect(discoveryWidget.template_version).toBe(1);
+  expect(discoveryWidget.label).toBe('المختبرات');
+  expect(discoveryWidget.actions).toBeUndefined();
+  expect(discoveryWidget.open_path).toBeUndefined();
+});

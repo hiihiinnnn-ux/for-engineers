@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       where: { key: discoveryKey },
       select: { sentHash: true, desiredHash: true, lastStatus: true, terminal: true },
     });
-    return privateJson({ published: Boolean(row?.sentHash && row.sentHash === row.desiredHash) });
+    return privateJson({ published: Boolean(row?.sentHash && row.sentHash === row.desiredHash), status: row?.lastStatus ?? null });
   } catch (error) {
     // Only an internal, non-sensitive error code is logged.
     console.warn('[widget-discovery]', error instanceof HttpError ? error.code : 'service_unavailable');

@@ -106,7 +106,7 @@ export async function flushWidgets(onlyKey?: string) {
     if (row.sentHash === row.desiredHash) status = 200;
     else {
       let payload;
-      try { payload = validate(row.payload); } catch { /* Expired or invalid payloads stop here. */ }
+      try { payload = validate(row.payload); } catch { console.warn('[widget-publication] local_payload_invalid'); }
       if (payload && approvedScope(payload.batch_id)) {
         try {
           const response = await fetch(url, {
@@ -117,7 +117,34 @@ export async function flushWidgets(onlyKey?: string) {
           retry = response.headers.get('retry-after');
           if (status === 200) {
             z.object({ id: z.string(), changed: z.boolean(), expires_at: z.iso.datetime({ offset: true }) }).parse(await response.json());
-          } else await response.body?.cancel().catch(() => {});
+          } else {
+            // Read bounded structured error metadata only. Never log credentials,
+            // request bodies, arbitrary upstream messages or student data.
+            const reader = response.body?.getReader();
+            let raw = '', size = 0;
+            try {
+              if (reader) {
+                const decoder = new TextDecoder();
+                while (true) {
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  size += value.byteLength;
+                  if (size > 4096) break;
+                  raw += decoder.decode(value, { stream: true });
+                }
+                raw += decoder.decode();
+              }
+              if (size <= 4096) {
+                const error = z.object({ code: z.string().regex(/^[A-Z_]{1,64}$/).optional(), message: z.string().optional() }).safeParse(JSON.parse(raw));
+                if (error.success) {
+                  const message = error.data.message ?? '';
+                  const fields = [...new Set(message.match(/\b(?:widget_key|batch_id|label|headline|metric|rows|actions|open_path|theme|template_version|expires_at)(?:\.\d+|\.(?:label|path|style|lead|text|value|highlight|background|accent|caption))*\b/g) ?? [])].slice(0, 12);
+                  console.warn('[widget-publication]', status, error.data.code ?? 'UNKNOWN', fields.join(','));
+                } else console.warn('[widget-publication]', status, 'unrecognized_error');
+              } else console.warn('[widget-publication]', status, 'oversized_error');
+            } catch { console.warn('[widget-publication]', status, 'unreadable_error'); }
+            finally { await reader?.cancel().catch(() => {}); }
+          }
         } catch { status = 503; }
       }
     }
