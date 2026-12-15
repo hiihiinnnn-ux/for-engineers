@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { HttpError } from '@/server/http';
+import { CrossrefProvider, ResearchProviderError, type Paper as MetadataPaper } from '@core/research-intelligence';
 
 const nasaOrigin = 'https://power.larc.nasa.gov';
 const pvOrigin = 'https://re.jrc.ec.europa.eu';
-const crossrefOrigin = 'https://api.crossref.org';
 const numberMap = z.record(z.string(), z.number());
 const nasaResponse = z.object({ properties: z.object({ parameter: z.object({
   ALLSKY_SFC_SW_DWN: numberMap, T2M: numberMap, WS10M: numberMap,
@@ -12,14 +12,6 @@ const pvResponse = z.object({
   inputs: z.object({ meteo_data: z.object({ radiation_db: z.string().optional(), meteo_db: z.string().optional() }).optional() }).optional(),
   outputs: z.object({ monthly: z.array(z.object({ year: z.number(), month: z.number(), 'H(h)_m': z.number(), T2m: z.number().optional() })).max(12) }),
 });
-const paperSchema = z.object({
-  DOI: z.string().regex(/^10\.\d{4,9}\/[^\s]+$/).max(350), title: z.array(z.string().max(1500)).optional(),
-  author: z.array(z.object({ given: z.string().optional(), family: z.string().optional(), name: z.string().optional() })).optional(),
-  published: z.object({ 'date-parts': z.array(z.array(z.number())) }).optional(),
-  'container-title': z.array(z.string()).optional(),
-  abstract: z.string().max(30_000).optional(),
-});
-
 async function upstream(url: URL, signal: AbortSignal) {
   const response = await fetch(url, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(8500)]), redirect: 'error',
@@ -32,44 +24,38 @@ async function upstream(url: URL, signal: AbortSignal) {
   return response.json();
 }
 
-function sanitize(value: string) { return value.replace(/<[^>]*>/g, '').trim(); }
-function paper(item: z.infer<typeof paperSchema>) {
+function paper(item: MetadataPaper) {
   return {
-    doi: item.DOI, title: sanitize(item.title?.[0] ?? '') || item.DOI,
-    authors: (item.author ?? []).slice(0, 20).map(a => sanitize(a.name || [a.given, a.family].filter(Boolean).join(' '))).filter(Boolean),
-    year: item.published?.['date-parts'][0]?.[0] ?? null,
-    journal: sanitize(item['container-title']?.[0] ?? ''),
-    abstract: item.abstract ? sanitize(item.abstract).slice(0, 4500) : null,
+    ...item, journal: item.journal ?? '', abstract: item.abstract || null,
     source: 'Crossref', evidence: item.abstract ? 'bibliographic_metadata_and_deposited_abstract' : 'bibliographic_metadata',
   };
 }
 
-function crossrefURL(endpoint: string) {
-  const url = new URL(endpoint, crossrefOrigin);
-  if (process.env.CROSSREF_CONTACT) url.searchParams.set('mailto', process.env.CROSSREF_CONTACT);
-  return url;
+async function fromCrossref<T>(signal: AbortSignal, run: (provider: CrossrefProvider) => Promise<T>) {
+  try {
+    return await run(new CrossrefProvider(fetch, process.env.CROSSREF_CONTACT, signal));
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    if (error instanceof ResearchProviderError && error.status === 429) {
+      throw new HttpError(429, 'provider_unavailable', error.retryAfter && /^\d+$/.test(error.retryAfter) ? error.retryAfter : undefined);
+    }
+    throw new HttpError(503, 'provider_unavailable');
+  }
 }
 
 export async function papers(query: string, signal: AbortSignal) {
-  const url = crossrefURL('/works');
-  url.searchParams.set('query.bibliographic', query);
-  url.searchParams.set('rows', '6');
-  url.searchParams.set('select', 'DOI,title,author,published,container-title,abstract');
-  const data = z.object({ message: z.object({ items: z.array(z.unknown()).max(6) }) }).parse(await upstream(url, signal));
-  return data.message.items.flatMap(item => {
-    const entry = paperSchema.safeParse(item);
-    return entry.success ? [paper(entry.data)] : [];
-  });
+  return fromCrossref(signal, async provider => (await provider.search(query, 6)).map(paper));
 }
 
 export async function paperByDoi(doi: string, signal: AbortSignal) {
-  const url = crossrefURL('/works/' + encodeURIComponent(doi));
-  const result = z.object({ message: paperSchema }).parse(await upstream(url, signal));
-  return paper(result.message);
+  return fromCrossref(signal, async provider => {
+    const result = await provider.lookup(doi);
+    if (!result) throw new HttpError(404, 'reference_not_found');
+    return paper(result);
+  });
 }
 
-export type Paper = ReturnType<typeof paper>;
-export const coordinates = z.strictObject({
+export type Paper = ReturnType<typeof paper>;export const coordinates = z.strictObject({
   provider: z.enum(['nasa', 'pvgis']),
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),

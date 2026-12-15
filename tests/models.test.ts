@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { batteryEstimate, solarEstimate, windEstimate } from '@/engineering/models';
 import { calculate, windCurve } from '@/engineering/labs';
 import { balance, exampleGrid, gridSchema } from '@/engineering/grid';
+import { exampleDispatch, modelDispatch } from '@/engineering/dispatch';
 
 const solar = { panels: 12, wattsPerPanel: 550, peakSunHours: 5, performanceRatio: 0.8 };
 const wind = { airDensityKgM3: 1.225, rotorDiameterM: 10, windSpeedMS: 8, powerCoefficient: 0.4, ratedPowerKW: 20, cutInMS: 3, cutOutMS: 25 };
@@ -71,4 +72,16 @@ test('grid balances each connected island and ignores unwired loads', () => {
   expect(balance(island).deficit).toBe(4);
   expect(balance(island).connected.has(isolated.id)).toBe(true);
   expect(balance(island).energized.has(isolated.id)).toBe(false);
+});
+
+test('single-bus dispatch uses connected resources and conserves energy', () => {
+  const withoutStorage = modelDispatch(exampleGrid, exampleDispatch);
+  expect(withoutStorage.totals.curtailedKWh).toBeCloseTo(3.8);
+  const battery = { id: 'battery', kind: 'battery' as const, kw: 0, position: { x: 240, y: 150 } };
+  const withStorage = modelDispatch(gridSchema.parse({
+    nodes: [...exampleGrid.nodes, battery], edges: [...exampleGrid.edges, { id: 'battery-bus', source: 'battery', target: 'bus' }],
+  }), exampleDispatch);
+  expect(withStorage.totals.chargeInputKWh).toBeCloseTo(3.8);
+  expect(withStorage.energyResidualKWh).toBeCloseTo(0, 10);
+  expect(() => modelDispatch({ ...exampleGrid, nodes: [...exampleGrid.nodes, { ...exampleGrid.nodes[2], id: 'bus-2' }] }, exampleDispatch)).toThrow('one bus');
 });
