@@ -176,7 +176,7 @@ export function GuidedTour({ language, onNavigate, onFinish }: {
   return <div className="guided-tour" data-tour-step={index+1}>
     <svg className="tour-shade" aria-hidden="true" style={{ pointerEvents: 'none' }}>
       <defs><mask id="tour-spotlight-mask"><rect width="100%" height="100%" fill="white" />
-        {rect && <motion.rect animate={{ x:rect.left, y:rect.top, width:rect.width, height:rect.height }} transition={{ duration:reduced?0:.23 }} rx="17" fill="black" />}
+        {rect && <rect x={rect.left} y={rect.top} width={rect.width} height={rect.height} rx="17" fill="black" />}
       </mask></defs>
       <rect width="100%" height="100%" fill="#020610" opacity=".82" mask="url(#tour-spotlight-mask)" />
     </svg>
