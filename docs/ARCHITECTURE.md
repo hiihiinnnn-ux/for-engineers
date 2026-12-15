@@ -11,7 +11,7 @@ The Next.js App Router serves a portrait-first Arabic workspace with an English 
 | Research | packages/research-intelligence supplies Crossref metadata, bounded turn preparation, conservation checks, and citation identifier auditing. The application keeps research history, notes, bookmarks, comparison, Markdown export, and server-side streaming |
 | Engineering QA | packages/engineering-evaluation scores structured answers against synthetic cases. The fixture-only demo has no gateway requirement |
 | Persistence | Prisma and PostgreSQL, with checked-in migrations for ownership, projects, revisions, runs, preferences, and conversations |
-| Integration | Server modules for signed launch exchange, academic lookups, and gateway admission |
+| Integration | Server modules for signed launch exchange, academic lookups, gateway admission, and queued widget publication |
 
 ## Engineering calculations
 
@@ -36,3 +36,5 @@ Research references are retrieved and rechecked by DOI with Crossref. Comparison
 - The research gateway requires a registered application and its own credential. Stream cancellation propagates upstream and supported document formats depend on effective capability discovery. AI output has no tools or administrative actions.
 - Schedule and subject lookups are optional server calls bound to the authenticated identity. A consent-denied response ends the local session. Without a live revocation feed, the session otherwise expires after one hour.
 - Private contracts and credentials belong outside source control. For registered environments, configure access logs and telemetry to omit query strings on launch boundaries. Configure an exact HTTPS application origin and a dedicated migration connection where applicable.
+
+- Widget publishing uses the dedicated server-side `ALSAF_WIDGET_KEY`, existing `MINI_APP_ID` and `HOST_API_URL`. Only verified Alsaf administrator sessions may queue and flush global, non-personal widgets through same-origin POST requests. Batch publishing and unattended job access are not exposed. The durable outbox preserves validation, deduplication, leasing and bounded retry behavior. No additional widget configuration or job credential is required.

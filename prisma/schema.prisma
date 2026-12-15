@@ -146,8 +146,6 @@ model AuditEvent {
   createdAt DateTime @default(now())
 }
 
-// Historical database table retained to preserve the applied migration history.
-// No application route, worker or publisher uses this model.
 model WidgetPublication {
   key          String   @id
   payload      Json

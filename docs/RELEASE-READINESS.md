@@ -19,3 +19,7 @@ After a reviewed commit is pushed, link the existing Vercel project, create a pr
 ## Verification at recovery
 
 The 85 imported core tests passed using Node 22.16 and the locally available TypeScript 5.8.3. The host could not resolve npm registry DNS, so the new unit tests, full application typecheck, production build, browser checks and preview smoke are not yet independently run. The release workflow and handoff script are intended to run these on the owner's machine or GitHub Actions. No production SSO or model test occurred.
+
+## Widget setup
+
+Set the service's `ALSAF_WIDGET_KEY` in the production environment. The existing mini-app ID and host API base URL are reused. Publishing is administrator-initiated, global-only and same-origin; no separate internal job key, scope setting or enable flag is needed. Live publication requires a valid registered key and an authorized administrator session; the automated tests use fixtures.
