@@ -11,6 +11,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:core": "tsc -p packages/scientific-engine/tsconfig.json && tsc -p packages/research-intelligence/tsconfig.json && node --test packages/**/*.test.cjs",
     "test:e2e": "playwright test",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",

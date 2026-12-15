@@ -1,0 +1,3 @@
+'use strict';
+const fs=require('node:fs');const {cases,promptFor,report,fixture}=require('./index.cjs');
+const arg=process.argv[2];if(arg==='--prompts'){console.log(JSON.stringify(cases.map(c=>({id:c.id,prompt:promptFor(c)})),null,2));}else if(arg==='--demo'){console.log(JSON.stringify({mode:'synthetic-fixtures-not-model',...report(Object.fromEntries(cases.map(c=>[c.id,fixture(c)])))},null,2));}else if(arg){const out=report(JSON.parse(fs.readFileSync(arg,'utf8')));console.log(JSON.stringify({mode:'external-answers',...out},null,2));if(out.failed)process.exitCode=1;}else{console.error('Usage: node src/cli.cjs --demo | --prompts | responses.json');process.exitCode=2;}

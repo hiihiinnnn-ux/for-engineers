@@ -6,6 +6,11 @@ async function open(page: Page, view = '') {
   await page.goto('/' + (view ? '?view=' + view : ''));
 }
 
+async function destination(page: Page, name: string, menu = 'Labs') {
+  await page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('button', { name: menu, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+}
+
 test('cinematic fallback runs through five acts and offers replay', async ({ page }) => {
   test.setTimeout(40_000);
   await page.addInitScript(() => {
@@ -20,35 +25,43 @@ test('cinematic fallback runs through five acts and offers replay', async ({ pag
   await expect(intro.getByRole('button', { name: 'Skip Intro' })).toBeFocused();
   await expect(intro).toHaveAttribute('data-renderer', 'fallback');
   await expect(intro).toHaveAttribute('data-act', '1');
+  await expect(intro).toHaveClass(/\bact-1\b/);
   await expect(intro.getByText('POWER THE WORLD')).toBeVisible({ timeout: 8000 });
   await expect(intro.getByText('ENGINEERING INTELLIGENCE')).toBeVisible({ timeout: 8000 });
+  await expect(intro).toHaveClass(/\bact-3\b/);
   await expect(intro.getByText('ENGINEERING BEYOND LIMITS.', { exact: true })).toBeVisible({ timeout: 8000 });
   await intro.getByRole('button', { name: 'Enter Workspace' }).click({ timeout: 8000 });
   await expect(intro).toBeHidden();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await destination(page, 'Settings', 'More');
   await page.getByRole('button', { name: 'Replay Intro' }).click();
   await expect(intro).toHaveAttribute('data-act', '1');
   await page.keyboard.press('Escape');
   await expect(intro).toBeHidden();
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Engineering Beyond Limits.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Command Center' })).toBeVisible();
   await expect(intro).toBeHidden();
 });
 
 test('runs solar, wind worker, battery and thermal calculations', async ({ page }) => {
   await open(page, 'solar');
   await expect(page.getByText('26.4', { exact: false }).first()).toBeVisible();
+  await page.getByText('All parameters', { exact: true }).click();
   await page.getByLabel('Panel count').fill('24');
+  await expect(page.getByTestId('model-readout')).toContainText('52.8');
   await page.getByRole('button', { name: 'Run calculation' }).click();
   await expect(page.locator('.metric').filter({ hasText: 'Daily energy' })).toContainText('52.8');
-  await page.getByRole('button', { name: 'Wind Engineering Lab' }).click();
+  await page.getByText('Inverter clipping study', { exact: true }).click();
+  await expect(page.locator('.metric').filter({ hasText: 'Clipped power' })).toContainText('5.138');
+  await destination(page, 'Wind Engineering Lab');
   await expect(page.getByRole('img', { name: 'Turbine output (kW) vs. wind speed (m/s)' })).toBeVisible();
-  await page.getByRole('button', { name: 'Battery & Storage Lab' }).click();
+  await destination(page, 'Battery & Storage Lab');
   await expect(page.locator('.metric').filter({ hasText: 'Estimated runtime' })).toContainText('3.6');
   await page.getByText('Charging profile to full capacity').click();
   await expect(page.getByRole('img', { name: 'State of charge (%) vs. time (h)' })).toBeVisible();
-  await page.getByRole('button', { name: 'Thermal Engineering Lab' }).click();
+  await destination(page, 'Thermal Engineering Lab');
   await expect(page.getByText('400', { exact: false }).first()).toBeVisible();
+  await page.getByText('Layered wall study', { exact: true }).click();
+  await expect(page.locator('.metric').filter({ hasText: 'Two-layer heat flow' })).toContainText('66.667');
   await page.getByRole('button', { name: 'Send to Research' }).click();
   await expect(page.getByLabel('Engineering question')).toHaveValue(/heatFlowW/);
 });
@@ -75,6 +88,10 @@ test('editing grid components updates the connected-island balance', async ({ pa
   await expect(page.getByText('1.2', { exact: false }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Remove component' }).click();
   await expect(page.locator('.grid-editor').getByText('Load', { exact: true })).toHaveCount(0);
+  await page.getByText('Energy dispatch scenario', { exact: true }).click();
+  await expect(page.locator('.metric').filter({ hasText: 'Curtailed energy' })).toContainText('8.8');
+  await page.getByRole('button', { name: 'Send dispatch to Research' }).click();
+  await expect(page.getByRole('button', { name: 'Energy dispatch scenario' })).toBeVisible();
 });
 
 test('network failures appear honestly in Atlas and reference search', async ({ page }) => {
@@ -83,15 +100,16 @@ test('network failures appear honestly in Atlas and reference search', async ({ 
   await open(page, 'atlas');
   await page.getByRole('button', { name: 'Retrieve data' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Data for this location is unavailable' })).toBeVisible();
-  await page.getByRole('button', { name: "Engineer's Research Studio" }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Research', exact: true }).click();
+  await page.getByText('Scholarly references', { exact: true }).click();
   await page.getByLabel('Search references').fill('solar yield');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Reference service is currently unavailable' })).toBeVisible();
 });
 
-for (const width of [360, 390, 430]) {
-  test('RTL and reduced motion at ' + width + 'px @mobile', async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
+for (const [width, height] of [[360, 800], [390, 844], [393, 852], [430, 932], [768, 1024]]) {
+  test('RTL and reduced motion at ' + width + '×' + height + ' @mobile', async ({ page }) => {
+    await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     const dialog = page.getByRole('dialog');
@@ -99,19 +117,46 @@ for (const width of [360, 390, 430]) {
     await dialog.getByRole('button', { name: 'تخطَّ المقدمة' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { name: /هندسة تتجاوز/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'مركز القيادة' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.getByRole('navigation', { name: 'تنقل سريع' }).getByRole('button', { name: 'المزيد' }).click();
-    const sideNav = page.getByRole('complementary', { name: 'التنقل في مساحة العمل' });
-    await expect(sideNav.getByRole('button', { name: 'العودة إلى مركز القيادة' })).toBeFocused();
+    const menu = page.getByRole('navigation', { name: 'تنقل سريع' }).getByRole('button', { name: 'المختبرات', exact: true });
+    await menu.click();
+    const sideNav = page.getByRole('dialog', { name: 'المختبرات' });
+    await expect(sideNav.getByRole('button', { name: 'أغلق القائمة' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(sideNav).toBeHidden();
-    await page.getByRole('navigation', { name: 'تنقل سريع' }).getByRole('button', { name: 'المزيد' }).click();
-    await sideNav.getByRole('button', { name: 'مختبر طاقة الرياح', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'مختبر طاقة الرياح' })).toBeVisible();
+    await menu.click();
+    await sideNav.getByRole('button', { name: 'روّض الرياح', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'روّض الرياح' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test('a portrait discovery swipe and equipment selection change the active simulation @mobile', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('dialog').getByRole('button', { name: 'ادخل مساحة العمل' }).click();
+  const track = page.getByRole('region', { name: 'مختبرات قابلة للتمرير' });
+  const bounds = (await track.boundingBox())!;
+  if (context.browser()?.browserType().name() === 'chromium') {
+    const cdp = await context.newCDPSession(page);
+    const x = bounds.x + 46, y = bounds.y + bounds.height / 2;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let offset = 30; offset <= 210; offset += 30) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + offset, y }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } else await page.getByRole('button', { name: 'المختبرات التالية' }).click();
+  await expect.poll(() => track.evaluate(el => Math.abs(el.scrollLeft))).toBeGreaterThan(40);
+  await page.locator('.world-switch').getByRole('button', { name: 'روّض الرياح', exact: true }).click();
+  await expect(page.locator('.world-model > svg')).toHaveClass(/wind/);
+  await page.getByRole('button', { name: 'ابدأ المحاكاة' }).click();
+  await expect(page.getByRole('heading', { name: 'روّض الرياح' })).toBeVisible();
+  await page.getByRole('slider').fill('32');
+  await expect(page.getByTestId('model-readout')).toContainText('0');
+  await expect(page.getByText('التوربين متوقف')).toBeVisible();
+});
 
 test('local PostgreSQL preserves projects, designs, results and research history across reloads and isolates users', async ({ page, browser, baseURL }) => {
   test.skip(!process.env.FE_E2E_DATABASE_URL, 'Dedicated local test database not configured');
@@ -124,15 +169,15 @@ test('local PostgreSQL preserves projects, designs, results and research history
   const projectId: string = await page.evaluate(async () => (await (await fetch('/api/workspace')).json()).projects[0].id);
   await page.reload();
   await expect(page.getByRole('heading', { name: project })).toBeVisible();
-  await page.getByRole('button', { name: 'Grid Builder' }).click();
+  await destination(page, 'Grid Builder');
   await page.getByLabel('Grid project').selectOption({ label: project });
   await page.getByRole('button', { name: 'Save grid' }).click();
   await expect(page.getByText('Grid design saved.')).toBeVisible();
-  await page.getByRole('button', { name: 'Solar Engineering Studio' }).click();
+  await destination(page, 'Solar Engineering Studio');
   await page.getByLabel('Project', { exact: true }).selectOption({ label: project });
   await page.getByRole('button', { name: 'Save run' }).click();
   await expect(page.getByText('Run saved.')).toBeVisible();
-  await page.getByRole('button', { name: "Engineer's Research Studio" }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Research', exact: true }).click();
   await page.getByLabel('Conversation title').fill('System sizing');
   await page.getByLabel('Link to project').selectOption({ label: project });
   await page.getByRole('button', { name: 'New conversation' }).click();

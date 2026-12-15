@@ -5,14 +5,18 @@ import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
-import { Atom, Bookmark, Download, Plus, Search, Send, Square } from 'lucide-react';
+import { Atom, Bookmark, ChevronDown, Download, FileUp, FlaskConical, History, Plus, Search, Send, Square, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { readEvents } from '@/research/sse';
 import type { Paper } from '@/server/research/providers';
 import { json, type Identity, type WorkspaceData } from './api';
 import { stations, tr, type Language } from './copy';
 import { PageHeading } from './labs';
+import { ModelVisual } from './model-visuals';
+import type { ResearchHandoff } from './workspace';
 
-type Msg = { role: 'user' | 'assistant'; text: string; state: string };
+type CitationReport = { references: { id: string; doi: string }[]; audit: { cited: string[]; unknown: string[] } };
+type Msg = { role: 'user' | 'assistant'; text: string; state: string; usage?: { citations?: CitationReport } };
 type Summary = { id: string; title: string; projectId?: string };
 type Details = Summary & { note: string; messages: Msg[]; documents: { name: string; mime: string; bytes: number }[]; references: { doi: string; metadata: Paper }[] };
 type Cap = { enabled: boolean; mock?: boolean; formats: string[] };
@@ -31,7 +35,7 @@ async function inlineAttachment(file: File) {
 }
 
 export function Research({ language, data, identity, handoff, consumeHandoff }: {
-  language: Language; data: WorkspaceData; identity?: Identity; handoff: string; consumeHandoff: () => void;
+  language: Language; data: WorkspaceData; identity?: Identity; handoff: ResearchHandoff | null; consumeHandoff: () => void;
 }) {
   const t = (ar: string, en: string) => tr(language, [ar, en]);
   const [cap, setCap] = useState<Cap>(unavailable);
@@ -44,6 +48,7 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
   const [note, setNote] = useState('');
   const [noteStatus, setNoteStatus] = useState('');
   const [file, setFile] = useState<File>();
+  const [scenario, setScenario] = useState<Exclude<ResearchHandoff, string>>();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [query, setQuery] = useState('');
@@ -55,7 +60,9 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (handoff) { setPrompt(previous => previous ? previous + '\n\n' + handoff : handoff); consumeHandoff(); }
+    if (typeof handoff === 'string' && handoff) setPrompt(previous => previous ? previous + '\n\n' + handoff : handoff);
+    if (handoff && typeof handoff !== 'string') setScenario(handoff);
+    if (handoff) consumeHandoff();
   }, [handoff, consumeHandoff]);
   useEffect(() => {
     let alive = true;
@@ -94,12 +101,13 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
     setBusy(true); setStatus(''); setPrompt('');
     setMessages([...previous, { role: 'user', text, state: 'complete' }, { role: 'assistant', text: '', state: 'streaming' }]);
     let answer = '', reached = false;
-    const update = (state: string) => setMessages([...previous, { role: 'user', text, state: 'complete' }, { role: 'assistant', text: answer, state }]);
+    const update = (state: string, citations?: CitationReport) => setMessages([...previous, { role: 'user', text, state: 'complete' }, { role: 'assistant', text: answer, state, usage: { citations } }]);
     try {
       const attachment = file ? await inlineAttachment(file) : undefined;
       const response = await fetch('/api/research/chat', {
         method: 'POST', signal: abort.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: selected?.id, prompt: text, language, attachment }),
+        body: JSON.stringify({ id: selected?.id, prompt: text, language, attachment,
+          ...(scenario && ('atlas' in scenario ? { atlas: scenario.atlas } : { scenario })) }),
       });
       if (!response.ok || !response.body) {
         setPrompt(text); setMessages(previous);
@@ -112,10 +120,11 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
         const item = JSON.parse(frame.data);
         if (item.type === 'text') { answer += item.text; update('streaming'); }
         if (item.type === 'error') throw new Error('Interrupted');
-        if (item.type === 'done') { reached = true; update(item.finish === 'stop' ? 'complete' : 'partial'); }
+        if (item.type === 'done') { reached = true; update(item.finish === 'stop' ? 'complete' : 'partial', item.citations); }
       }
       if (!reached) throw new Error('Interrupted');
       setFile(undefined);
+      setScenario(undefined);
       if (selected) void json<Details>('/api/research?id=' + encodeURIComponent(selected.id))
         .then(detail => { if (active.current === detail.id) setSelected(detail); }).catch(() => {});
     } catch {
@@ -163,11 +172,13 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
   }
 
   return <>
-    <PageHeading title={tr(language, stations.research.name)} detail={t('محادثات هندسية ومراجع موثقة وملاحظات مرتبطة بالمشاريع.', 'Engineering conversations, verifiable references, and project-linked notes.')} icon={Atom} />
+    <div className="research-mast"><ModelVisual kind="research" />
+      <PageHeading title={tr(language, stations.research.name)} detail={t('محادثات هندسية ومراجع موثقة وملاحظات مرتبطة بالمشاريع.', 'Engineering conversations, verifiable references, and project-linked notes.')} icon={Atom} />
+    </div>
     <div className="research">
       <aside>
-        <section className="panel">
-          <h2>{t('سجل الأبحاث', 'Research history')}</h2>
+        <details className="panel research-tool" open={Boolean(identity?.authenticated)}>
+          <summary><History size={18} /><h2>{t('سجل الأبحاث', 'Research history')}</h2><ChevronDown size={17} /></summary>
           {identity?.authenticated ? <><form className="list-stack" onSubmit={create}>
             <input value={title} maxLength={100} required onChange={e => setTitle(e.target.value)} placeholder={t('عنوان المحادثة', 'Conversation title')} aria-label={t('عنوان المحادثة', 'Conversation title')} />
             <select value={project} aria-label={t('اربط بمشروع', 'Link to project')} onChange={e => setProject(e.target.value)}><option value="">{t('بدون مشروع', 'No project')}</option>
@@ -178,9 +189,9 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
               onClick={() => void select(item.id).catch(() => setStatus(t('تعذّر فتح المحادثة.', 'Could not open the conversation.')))}>{item.title}</button>)
               : <p>{t('لا توجد محادثات محفوظة.', 'No saved conversations.')}</p>}
           </div></> : <p>{t('يلزم بدء جلسة لحفظ المحادثات والملاحظات والمراجع.', 'Start a session to save conversations, notes, and references.')}</p>}
-        </section>
-        <section className="panel">
-          <h2>{t('المراجع العلمية', 'Scholarly references')}</h2>
+        </details>
+        <details className="panel research-tool" id="research-sources">
+          <summary><Search size={18} /><h2>{t('المراجع العلمية', 'Scholarly references')}</h2><ChevronDown size={17} /></summary>
           <p>{t('بيانات ببليوغرافية وملخصات مودعة من Crossref حيث تتوفر.', 'Crossref bibliographic metadata and deposited abstracts where available.')}</p>
           <form className="inline-form research-search" onSubmit={search}>
             <input aria-label={t('ابحث في المراجع', 'Search references')} value={query} onChange={e => setQuery(e.target.value)} required minLength={3} maxLength={160} />
@@ -195,14 +206,14 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
               onChange={event => setCompared(prev => event.target.checked ? [...prev, item] : prev.filter(p => p.doi !== item.doi))} /> {t('قارن', 'Compare')}</label>
             {selected && <button className="icon-button" aria-label={t('احفظ المرجع', 'Bookmark reference')} onClick={() => void bookmark(item)}><Bookmark size={15} /></button>}
           </article>)}
-        </section>
+        </details>
       </aside>
       <div className="research-main">
-        <section className="panel">
+        <section className="panel research-terminal" data-streaming={Boolean(controller.current)}>
           <div className="panel-heading"><h2>{selected?.title ?? t('محادثة بحثية', 'Research conversation')}</h2>
             <button className="button quiet" disabled={!messages.length && !note && !selected?.references.length} onClick={download}><Download size={16} />{t('صدّر الملخص', 'Export summary')}</button>
           </div>
-          <div className="status-label inline-block">{cap.mock ? t('وضع اختبار محلي', 'LOCAL MOCK MODE')
+          <div className="status-label inline-block"><span className="signal" />{cap.mock ? t('وضع اختبار محلي', 'LOCAL MOCK MODE')
             : cap.enabled ? t('الذكاء الهندسي متاح', 'RESEARCH AI AVAILABLE') : t('الذكاء الهندسي غير متاح حالياً', 'RESEARCH AI UNAVAILABLE')}</div>
           {messages.length ? <div className="research-messages">{messages.map((message, index) => <article className={'research-message ' + message.role} key={index}>
             <strong>{message.role === 'user' ? t('أنت', 'You') : t('تفسير مولّد', 'AI interpretation')}</strong>
@@ -210,14 +221,22 @@ export function Research({ language, data, identity, handoff, consumeHandoff }: 
               components={{ a: ({ children }) => <span>{children}</span>, img: () => null }}>{message.text}</ReactMarkdown></div>
               : <p>{message.state === 'streaming' ? t('جارٍ انتظار النص…', 'Waiting for text…') : '—'}</p>}
             {['cancelled', 'partial', 'failed'].includes(message.state) && <small>{t('إجابة غير مكتملة', 'Incomplete answer')}</small>}
+            {message.usage?.citations?.references.filter(ref => message.usage?.citations?.audit.cited.includes(ref.id)).map(ref =>
+              <a className="citation-link" key={ref.id} href={exactDOI(ref.doi)} rel="noreferrer">[{ref.id}] {ref.doi}</a>)}
+            {Boolean(message.usage?.citations?.audit.unknown.length) && <small className="citation-warning">{t('معرّفات غير مطابقة للمصادر المرفقة.', 'Some reference identifiers did not match the supplied metadata.')}</small>}
           </article>)}<div ref={end} /></div> : <div className="suggestion-list">
             {[t('كيف أقارن تقديرات إنتاج الطاقة الشمسية؟', 'How should I compare solar yield estimates?'), t('ما أثر معامل القدرة على نتائج التوربين؟', 'How does the power coefficient affect turbine output?')].map(s =>
               <button key={s} className="button quiet" onClick={() => setPrompt(s)}>{s}</button>)}
           </div>}
-          <form onSubmit={send}>
+          <form className="research-composer" onSubmit={send}>
             <textarea aria-label={t('السؤال الهندسي', 'Engineering question')} placeholder={t('اكتب سؤالاً هندسياً أو أضف نتائج تجربة…', 'Ask an engineering question or add simulation results…')} value={prompt} maxLength={10000} onChange={e => setPrompt(e.target.value)} />
-            {cap.formats.length > 0 && <label className="field"><span>{t('أرفق مستنداً لتحليله عند الإرسال.', 'Attach evidence to submit it for analysis when sending.')}</span>
-              <input key={file ? 'attached' : 'empty'} type="file" accept={cap.formats.join(',')} onChange={e => setFile(e.target.files?.[0])} />{file && <button type="button" className="button quiet" onClick={() => setFile(undefined)}>{file.name} ×</button>}</label>}
+            {cap.formats.length > 0 && <label className="attachment-picker"><FileUp size={17} /><span>{t('أرفق مستنداً', 'Attach evidence')}</span>
+              <input key={file ? 'attached' : 'empty'} type="file" accept={cap.formats.join(',')} onChange={e => setFile(e.target.files?.[0])} /></label>}
+            {(file || scenario) && <motion.div className="evidence-ticket" initial={{ opacity: 0, y: 9 }} animate={{ opacity: 1, y: 0 }}>
+              {file && <button type="button" className="button quiet" onClick={() => setFile(undefined)}><FileUp size={16} />{file.name}<X size={16} /></button>}
+              {scenario && <button type="button" className="button quiet" onClick={() => setScenario(undefined)}><FlaskConical size={16} />
+                {'atlas' in scenario ? t('تحليل أطلس الطاقة', 'Energy Atlas analysis') : t('سيناريو توزيع الطاقة', 'Energy dispatch scenario')}<X size={16} /></button>}
+            </motion.div>}
             {status && <p className="message" role="status">{status}</p>}
             {cap.enabled && identity?.authenticated && !cap.mock && !selected && <p>{t('ابدأ محادثة محفوظة أولاً.', 'Create or select a saved conversation to begin.')}</p>}
             <div className="button-row">

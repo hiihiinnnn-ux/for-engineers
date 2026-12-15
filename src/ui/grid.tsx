@@ -6,23 +6,27 @@ import {
   type Connection, type Edge, type Node, type NodeProps, type OnEdgesChange, type OnNodesChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Network, Plus, Save, Trash2 } from 'lucide-react';
+import { Atom, BatteryCharging, ChevronDown, CircuitBoard, Network, PlugZap, Plus, Save, Sun, Trash2, Wind, Zap } from 'lucide-react';
 import { balance, exampleGrid, gridSchema, kinds, type GridDesign, type GridKind } from '@/engineering/grid';
+import { dispatchSettings, exampleDispatch, modelDispatch, type DispatchSettings } from '@/engineering/dispatch';
 import { json, type Identity, type WorkspaceData } from './api';
 import { stations, tr, type Language, type Pair } from './copy';
 import { PageHeading } from './labs';
+import type { ResearchHandoff } from './workspace';
 
 const gridLabels: Record<GridKind, Pair> = {
   solar: ['شمسي', 'Solar'], wind: ['رياح', 'Wind'], battery: ['بطارية', 'Battery'],
   load: ['حمل', 'Load'], grid: ['ربط خارجي', 'Grid connection'], bus: ['ناقل', 'Energy bus'],
 };
 type GridNode = Node<{ label: string; kind: GridKind; kw: number }, 'energy'>;
+const equipment = { solar: Sun, wind: Wind, battery: BatteryCharging, load: PlugZap, grid: Zap, bus: CircuitBoard };
 function EnergyNode({ data }: NodeProps<GridNode>) {
-  return <div className="grid-node"><Handle type="target" position={Position.Left} /><strong>{data.label}</strong><small dir="ltr">{data.kw} kW</small><Handle type="source" position={Position.Right} /></div>;
+  const Icon = equipment[data.kind];
+  return <div className={'grid-node component-' + data.kind}><Handle type="target" position={Position.Left} /><Icon size={24} /><div><strong>{data.label}</strong><small dir="ltr">{data.kw} kW</small></div><Handle type="source" position={Position.Right} /></div>;
 }
 const nodeTypes = { energy: EnergyNode };
 
-export function Grid({ language, data, identity, refresh }: { language: Language; data: WorkspaceData; identity?: Identity; refresh: () => Promise<void> }) {
+export function Grid({ language, data, identity, refresh, onResearch }: { language: Language; data: WorkspaceData; identity?: Identity; refresh: () => Promise<void>; onResearch: (payload: ResearchHandoff) => void }) {
   const t = (ar: string, en: string) => tr(language, [ar, en]);
   const [nodeState, setNodes] = useState<GridNode[]>(() => exampleGrid.nodes.map(({ id, position, kind, kw }) => ({
     id, position, type: 'energy', data: { kind, kw, label: tr(language, gridLabels[kind]) },
@@ -36,12 +40,19 @@ export function Grid({ language, data, identity, refresh }: { language: Language
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [fitKey, setFitKey] = useState(0);
+  const [scenario, setScenario] = useState<DispatchSettings>(exampleDispatch);
   const nodes = useMemo(() => nodeState.map(node => ({ ...node, data: { ...node.data, label: tr(language, gridLabels[node.data.kind]) } })), [language, nodeState]);
   const design = useMemo<GridDesign>(() => ({
     nodes: nodes.map(n => ({ id: n.id, kind: n.data.kind, kw: n.data.kw, position: n.position })),
     edges: edgeState.map(({ id, source, target }) => ({ id, source, target })),
   }), [nodes, edgeState]);
   const totals = balance(design);
+  const parsedScenario = dispatchSettings.safeParse(scenario);
+  const dispatch = useMemo(() => {
+    const validated = dispatchSettings.safeParse(scenario);
+    if (!validated.success) return null;
+    try { return modelDispatch(gridSchema.parse(design), validated.data); } catch { return null; }
+  }, [design, scenario]);
   const active = nodes.find(node => node.id === selected);
   const onNodesChange: OnNodesChange<GridNode> = useCallback(changes => setNodes(current => applyNodeChanges(changes, current)), []);
   const onEdgesChange: OnEdgesChange<Edge> = useCallback(changes => setEdges(current => applyEdgeChanges(changes, current)), []);
@@ -86,12 +97,23 @@ export function Grid({ language, data, identity, refresh }: { language: Language
 
   return <div className="tone-grid">
     <PageHeading title={tr(language, stations.grid.name)} detail={tr(language, stations.grid.desc)} icon={Network} />
-    <div className="panel">
-      <div className="metrics">
+    <div className="grid-workbench">
+      <div className="grid-command"><span className="status-label"><span className="signal" />{t('توازن القدرة', 'POWER BALANCE')}</span><Network size={18} /></div>
+      <div className="metrics grid-metrics">
         {([['generation', t('إمداد', 'Supply')], ['demand', t('طلب', 'Demand')], ['surplus', t('فائض', 'Surplus')], ['deficit', t('عجز', 'Deficit')]] as const)
           .map(([key, label]) => <div className="metric" key={key}><span>{label}</span><strong dir="ltr">{Number(totals[key].toFixed(3))}<small>kW</small></strong></div>)}
       </div>
-      <div className="grid-tools">
+      <div className="grid-editor" dir="ltr">
+        <ReactFlow<GridNode, Edge> key={fitKey} colorMode="dark" nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: .14 }}
+          minZoom={0.2} maxZoom={2.3} nodesConnectable onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+          onNodesDelete={deleted => {
+            const ids = new Set(deleted.map(node => node.id));
+            setEdges(current => current.filter(edge => !ids.has(edge.source) && !ids.has(edge.target)));
+          }}
+          onConnect={connect} onNodeClick={(_, node) => setSelected(node.id)}
+          aria-label={t('مخطط شبكة الطاقة', 'Energy grid diagram')}><Background gap={23} color="#3b4d6d" /><Controls /></ReactFlow>
+      </div>
+      <div className="grid-tools grid-add">
         <label className="field"><span>{t('نوع المكوّن', 'Component type')}</span><select value={kind} onChange={event => setKind(event.target.value as GridKind)}>
           {kinds.map(key => <option value={key} key={key}>{tr(language, gridLabels[key])}</option>)}</select></label>
         <button className="button primary self-end" onClick={add} disabled={nodes.length >= 60}><Plus size={17} />{t('أضف مكوّناً', 'Add component')}</button>
@@ -101,16 +123,6 @@ export function Grid({ language, data, identity, refresh }: { language: Language
           <button className="button quiet self-end" disabled={!projectId || saving} aria-busy={saving} onClick={save}><Save size={17} />{t('احفظ الشبكة', 'Save grid')}</button></>}
       </div>
       {status && <p className="message" role="status">{status}</p>}
-      <div className="grid-editor" dir="ltr">
-        <ReactFlow<GridNode, Edge> key={fitKey} colorMode="dark" nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView
-          minZoom={0.2} maxZoom={2.3} nodesConnectable onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
-          onNodesDelete={deleted => {
-            const ids = new Set(deleted.map(node => node.id));
-            setEdges(current => current.filter(edge => !ids.has(edge.source) && !ids.has(edge.target)));
-          }}
-          onConnect={connect} onNodeClick={(_, node) => setSelected(node.id)}
-          aria-label={t('مخطط شبكة الطاقة', 'Energy grid diagram')}><Background gap={23} color="#3b4d6d" /><Controls /></ReactFlow>
-      </div>
       <div className="grid-controls">
         <div className="grid-tools">
           <label className="field">{t('المصدر', 'From')}<select value={source} onChange={event => setSource(event.target.value)}><option value="">—</option>
@@ -136,8 +148,18 @@ export function Grid({ language, data, identity, refresh }: { language: Language
           }}><Trash2 size={16} />{t('احذف المكوّن', 'Remove component')}</button></>}
         </div>
       </div>
-      <p>{t('مثال تعليمي. تُحسب الشبكات المتصلة بناقل فقط. تشير القدرة السالبة للبطارية إلى الشحن وللربط إلى التصدير. حركة الخطوط توضّح الاتصال ولا تحسب تدفق الأحمال.',
+      <p className="grid-note">{t('مثال تعليمي. تُحسب الشبكات المتصلة بناقل فقط. تشير القدرة السالبة للبطارية إلى الشحن وللربط إلى التصدير. حركة الخطوط توضّح الاتصال ولا تحسب تدفق الأحمال.',
         'Educational example. Only islands connected to an energy bus count. Negative storage power denotes charging, and negative grid power denotes export. Animated connections illustrate topology without solving load flow.')}</p>
     </div>
+    <details className="control-drawer dispatch-drawer">
+      <summary>{t('محاكاة توزيع الطاقة', 'Energy dispatch scenario')}<ChevronDown size={16} /></summary>
+      <p>{t('ناقل واحد. يحدد توصيل البطارية أو الشبكة إمكان استخدامها في النموذج.', 'One bus. Connected storage and grid components make those resources available to the model.')}</p>
+      <div className="field-grid">
+        {([['durationHours', t('الفترة (h)', 'Duration (h)')], ['capacityKWh', t('السعة (kWh)', 'Capacity (kWh)')], ['initialSOC', t('الشحن الأولي (0–1)', 'Initial charge (0–1)')], ['maxPowerKW', t('حد قدرة البطارية (kW)', 'Battery power limit (kW)')]] as const).map(([key,label]) => <label className="field" key={key}>{label}<input type="number" step="any" dir="ltr" value={Number.isFinite(scenario[key]) ? scenario[key] : ''} onChange={event => setScenario({ ...scenario, [key]: event.target.valueAsNumber })} /></label>)}
+      </div>
+      {dispatch && parsedScenario.success ? <><div className="metrics">
+        {([['servedLoadKWh', t('طاقة مخدومة', 'Served load')], ['unservedKWh', t('طاقة غير مخدومة', 'Unserved load')], ['curtailedKWh', t('طاقة فائضة مهدرة', 'Curtailed energy')], ['gridImportKWh', t('استيراد الشبكة', 'Grid import')]] as const).map(([key,label]) => <div className="metric" key={key}><span>{label}</span><strong dir="ltr">{Number(dispatch.totals[key].toFixed(3))}<small>kWh</small></strong></div>)}
+      </div><button className="button quiet" onClick={() => onResearch({ design, settings: parsedScenario.data })}><Atom size={17} />{t('أرسل النموذج للأبحاث', 'Send dispatch to Research')}</button></> : <p role="status">{t('تحقق من الإعدادات ومن وجود ناقل واحد.', 'Check the settings and connect a single bus.')}</p>}
+    </details>
   </div>;
 }

@@ -1,0 +1,16 @@
+import { expect, test } from 'vitest';
+import { summarizeIrradiation as summary, estimateHorizontalPV as estimate } from '@/engineering/energy-data.mjs';
+const monthly = {year:2024,resolution:'monthly' as const,irradiationUnit:'kWh/m²/month',rows:Array.from({length:12},(_,i)=>({period:'2024-'+String(i+1).padStart(2,'0'),irradiation:100}))};
+const daily = {year:2024,resolution:'daily' as const,irradiationUnit:'kWh/m²/day',rows:Array.from({length:366},(_,i)=>({period:new Date(Date.UTC(2024,0,i+1)).toISOString().slice(0,10),irradiation:5}))};
+test('monthly totals are not multiplied by days',()=>expect(summary(monthly).annual.totalKWhM2).toBe(1200));
+test('daily leap year',()=>expect(summary(daily).annual.totalKWhM2).toBe(1830));
+test('February leap year',()=>expect(summary(daily).monthly[1].totalKWhM2).toBe(145));
+test('missing period blocks annual total',()=>expect(summary({...daily,rows:daily.rows.slice(1)}).annual.totalKWhM2).toBeNull());
+test('null is missing, not zero',()=>expect(summary({...monthly,rows:[{...monthly.rows[0],irradiation:null},...monthly.rows.slice(1)]}).annual.valid).toBe(11));
+test('duplicate period rejected',()=>expect(()=>summary({...monthly,rows:[...monthly.rows,monthly.rows[0]]})).toThrow(RangeError));
+test('invalid calendar date rejected',()=>expect(()=>summary({...daily,rows:[{period:'2024-02-30',irradiation:2}]})).toThrow(RangeError));
+test('negative irradiation rejected',()=>expect(()=>summary({...monthly,rows:[{period:'2024-01',irradiation:-999}]})).toThrow(RangeError));
+test('unit mismatch rejected',()=>expect(()=>summary({...monthly,irradiationUnit:'kWh/m²/day'})).toThrow(RangeError));
+test('horizontal PV estimate',()=>expect(estimate(summary(monthly),5,.8).annualKWh).toBe(4800));
+test('no extrapolation across gaps',()=>expect(estimate(summary({...monthly,rows:[]}),5,.8).annualKWh).toBeNull());
+test('invalid performance ratio rejected',()=>expect(()=>estimate(summary(monthly),5,1.1)).toThrow(RangeError));

@@ -1,0 +1,13 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { solarEstimate, windEstimate, batteryEstimate } = require('../dist/index.js');
+const close = (a,b) => assert.ok(Math.abs(a-b) < 1e-8, `${a} != ${b}`);
+const solar = {panels:12,wattsPerPanel:550,peakSunHours:5,performanceRatio:.8};
+const wind = {airDensityKgM3:1.225,rotorDiameterM:10,windSpeedMS:8,powerCoefficient:.4,ratedPowerKW:20,cutInMS:3,cutOutMS:25};
+const battery = {nominalCapacityKWh:10,initialSOC:1,minimumSOC:.2,dischargeEfficiency:.9,constantLoadKW:2};
+test('solar known case',()=>{const r=solarEstimate(solar);close(r.dcKWp,6.6);close(r.dailyKWh,26.4)});
+test('solar invalid and zero sunlight',()=>{assert.throws(()=>solarEstimate({...solar,panels:1.5}));assert.throws(()=>solarEstimate({...solar,performanceRatio:1.1}));close(solarEstimate({...solar,peakSunHours:0}).dailyKWh,0)});
+test('wind cubic region',()=>{const a=windEstimate({...wind,ratedPowerKW:1000,windSpeedMS:4});const b=windEstimate({...wind,ratedPowerKW:1000,windSpeedMS:8});close(b.estimatedOutputKW,8*a.estimatedOutputKW)});
+test('wind limits',()=>{close(windEstimate({...wind,windSpeedMS:2}).estimatedOutputKW,0);close(windEstimate({...wind,windSpeedMS:25}).estimatedOutputKW,0);close(windEstimate({...wind,ratedPowerKW:1}).estimatedOutputKW,1);assert.throws(()=>windEstimate({...wind,powerCoefficient:.7}))});
+test('battery reserve and efficiency',()=>{const r=batteryEstimate(battery);close(r.usableKWh,7.2);close(r.runtimeHours,3.6)});
+test('battery rejects invalid values',()=>{assert.throws(()=>batteryEstimate({...battery,initialSOC:.1}));assert.throws(()=>batteryEstimate({...battery,constantLoadKW:0}));assert.throws(()=>batteryEstimate({...battery,dischargeEfficiency:NaN}))});

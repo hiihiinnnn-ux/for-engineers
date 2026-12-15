@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { batteryEstimate, solarEstimate, windEstimate } from './models';
+import { batteryEstimate, conductionFromResistance, photovoltaicStep, solarEstimate, windEstimate } from '@core/scientific-engine';
 
 const measure = (max: number) => z.number().min(0).max(max);
 export const labName = z.enum(['solar', 'wind', 'battery', 'thermal']);
@@ -26,9 +26,13 @@ export function calculate(lab: Lab, values: unknown): Record<string, number | nu
   switch (lab) {
     case 'solar': {
       const p = solar.parse(values);
-      const { dcKWp, dailyKWh } = solarEstimate(p);
-      const temperatureFactor = 1 + p.coefficientPct * (p.cellTemperatureC - 25) / 100;
-      const adjustedDaily = dailyKWh * Math.max(0, temperatureFactor) * p.orientationFactor;
+      const { dcKWp } = solarEstimate(p);
+      const normalized = photovoltaicStep({
+        dcRatedKW: 1, effectiveIrradianceWM2: 1000 * p.orientationFactor,
+        cellTemperatureC: p.cellTemperatureC, temperatureCoefficientPerC: p.coefficientPct / 100,
+        dcLossFraction: 1 - p.performanceRatio, inverterEfficiency: 1, inverterRatedKW: 3, durationHours: 1,
+      });
+      const adjustedDaily = dcKWp * normalized.acKW * p.peakSunHours;
       return { dcKWp, adjustedDaily, equivalentIrradiation: p.peakSunHours, annualized: adjustedDaily * 365 };
     }
     case 'wind': {
@@ -45,8 +49,9 @@ export function calculate(lab: Lab, values: unknown): Record<string, number | nu
     case 'thermal': {
       const p = thermal.parse(values);
       if (p.hotC < p.coldC) throw new RangeError('Hot face is colder than cold face');
-      const flux = p.conductivity * (p.hotC - p.coldC) / p.thickness;
-      return { heatFlowW: flux * p.area, flux, deltaK: p.hotC - p.coldC };
+      const deltaK = p.hotC - p.coldC;
+      const { heatFlowW, heatFluxWM2: flux } = conductionFromResistance(p.area, deltaK, p.thickness / p.conductivity);
+      return { heatFlowW, flux, deltaK };
     }
   }
 }

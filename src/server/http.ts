@@ -14,8 +14,23 @@ export function problem(error: unknown) {
   });
 }
 
+export function appOrigin(request: Request): string | undefined {
+  const configured = process.env.APP_ORIGIN;
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      if (url.origin !== configured || (process.env.NODE_ENV === 'production' && url.protocol !== 'https:')) return undefined;
+      return url.origin;
+    } catch { return undefined; }
+  }
+  if (process.env.NODE_ENV !== 'production') return new URL(request.url).origin;
+  const hostname = process.env.VERCEL_URL;
+  if (process.env.VERCEL_ENV === 'preview' && hostname && /^[a-z0-9-]+\.vercel\.app$/i.test(hostname)) return 'https://' + hostname;
+  return undefined;
+}
+
 export function checkOrigin(request: Request) {
-  const expected = process.env.APP_ORIGIN ?? (process.env.NODE_ENV === 'production' ? undefined : new URL(request.url).origin);
+  const expected = appOrigin(request);
   if (!expected || request.headers.get('origin') !== expected) throw new HttpError(403, 'origin_denied');
 }
 

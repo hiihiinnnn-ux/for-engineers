@@ -8,8 +8,8 @@ An independent project created by Ali Raed for engineers, researchers, and engin
 
 ## Foundation release
 
-- Arabic-first Engineering Command Center with a full English interface and a five-act cinematic introduction.
-- Deterministic Solar, Wind, Battery and Thermal labs, plus an interactive Grid Builder.
+- Portrait-first Arabic workspace under the name هندِسها, with an English interface, swipeable lab discovery, bottom navigation, and a five-act cinematic introduction.
+- Deterministic Solar, Wind, Battery and Thermal labs with model-driven visuals, plus an interactive Grid Builder and a single-bus dispatch study.
 - Energy Atlas for historical geographic data and a Research Studio for scholarly metadata, comparison, Markdown and mathematical notation.
 - Project, grid, simulation and research persistence when a development database and a local session are available.
 
@@ -39,6 +39,7 @@ Open Projects or Settings and choose **Start local development session**. Set FE
 ```sh
 npm run typecheck
 npm test
+npm run test:core
 npx playwright install chromium webkit
 npm run test:e2e
 npm run build
@@ -46,4 +47,10 @@ npm run build
 
 Set FE_E2E_WEBKIT=1 to add iPhone-profile WebKit coverage. To exercise persistence and signed launch fixtures, set FE_E2E_DATABASE_URL to a separate disposable PostgreSQL database and apply the migrations to that database first. The browser suite otherwise skips those two checks.
 
+The core suite includes the scientific engine, research intelligence and the internal evaluation framework. Use the evaluation package’s fixture demo for a local run without inference.
+
 The production build is compatible with Vercel. Apply migrations as a separate release operation using the direct PostgreSQL connection. See [contribution workflow](CONTRIBUTING.md) and [agent guidance](AGENTS.md).
+
+## Release checks
+
+See [release readiness](docs/RELEASE-READINESS.md), [historical data analysis](docs/ENERGY-DATA.md), and [EL signature controls](docs/SIGNATURE-CONTROLS.md). The release validation workflow uses a disposable PostgreSQL service and does not call billable AI or modify live databases. `node scripts/smoke-preview.mjs https://<preview>.vercel.app` verifies the deployed public surface and live historical data providers after a preview is ready.

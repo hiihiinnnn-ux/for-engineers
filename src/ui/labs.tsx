@@ -1,10 +1,22 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Atom, ChartNoAxesCombined, RotateCcw, Save } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { ArrowUpRight, Atom, ChartNoAxesCombined, ChevronDown, RotateCcw, Save, SlidersHorizontal } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
 import { calculate, type Lab } from '@/engineering/labs';
 import { json, type Identity, type WorkspaceData } from './api';
 import { stations, tr, type Language, type Pair } from './copy';
+import { ModelVisual } from './model-visuals';
+import { SceneGuard, supportsWebGL } from './graphics';
+import { SolarInverterStudy, ThermalLayerStudy } from './lab-studies';
+
+const WindScene = lazy(() => import('./wind-model'));
+const fastControls = {
+  solar: [['peakSunHours', 0, 12, .1], ['orientationFactor', 0, 1, .01]],
+  wind: [['windSpeedMS', 0, 35, .1]],
+  battery: [['initialSOC', 0, 1, .01]],
+  thermal: [['hotC', 0, 125, 1]],
+} as const;
 
 type Field = [key: string, label: Pair, unit: string, initial: number, step?: number];
 type Metric = [key: string, label: Pair, unit: string];
@@ -32,7 +44,7 @@ const definitions: Record<Lab, { fields: Field[]; metrics: Metric[]; equation: s
     metrics: [['estimatedOutputKW', ['القدرة المقدّرة', 'Estimated output'], 'kW'], ['sweptAreaM2', ['مساحة الدوران', 'Swept area'], 'm²'], ['availableWindKW', ['قدرة الرياح المتاحة', 'Available wind power'], 'kW']],
     equation: 'A = π(D/2)²  ·  P = min(Pᵣ, ½ρAv³Cₚ)',
     assumption: ['المنحنى محسوب بمعامل قدرة ثابت وحد اسمي. القدرة صفر قبل سرعة البدء وعند سرعة الإيقاف أو بعدها. لا يستند إلى بيانات مُصنّع.',
-      'Calculated curve uses a fixed power coefficient and rated cap. Output is zero below cut-in and at or above cut-out. Manufacturer curves are outside this model.'],
+      'Calculated curve uses a fixed power coefficient and rated cap. Output is zero below cut-in and at or above cut-out. Rotor animation is illustrative and does not report RPM. Manufacturer curves are outside this model.'],
   },
   battery: {
     fields: [
@@ -89,27 +101,46 @@ export function EngineeringLab({ lab, language, data, identity, refresh, onResea
   const [curve, setCurve] = useState<number[][]>([]);
   const [projectId, setProjectId] = useState('');
   const [status, setStatus] = useState<'invalid' | 'saving' | 'saved' | 'failed' | null>(null);
+  const [charging, setCharging] = useState(false);
+  const [batteryProgress, setBatteryProgress] = useState(0);
+  const [use3d, setUse3d] = useState(false);
+  const reduced = useReducedMotion();
   const { outputs, values } = simulation;
   const t = (ar: string, en: string) => tr(language, [ar, en]);
 
+  useEffect(() => { if (lab === 'wind' && !reduced) setUse3d(supportsWebGL()); }, [lab, reduced]);
+
   useEffect(() => {
     if (lab !== 'wind') return;
-    const worker = new Worker(new URL('../engineering/curve.worker.ts', import.meta.url));
-    worker.onmessage = event => setCurve(event.data);
-    worker.postMessage(simulation.values);
-    return () => worker.terminate();
+    let worker: Worker | undefined;
+    const timer = setTimeout(() => {
+      worker = new Worker(new URL('../engineering/curve.worker.ts', import.meta.url));
+      worker.onmessage = event => setCurve(event.data);
+      worker.postMessage(simulation.values);
+    }, 100);
+    return () => { clearTimeout(timer); worker?.terminate(); };
   }, [lab, simulation]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    update(fields);
+  }
+
+  function update(draft: Record<string, string>) {
     try {
-      const parsed = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim() ? Number(value) : NaN]));
+      const parsed = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim() ? Number(value) : NaN]));
       const calculated = calculate(lab, parsed);
       setSimulation({ values: parsed, outputs: calculated });
       setStatus(null);
     } catch {
       setStatus('invalid');
     }
+  }
+
+  function change(key: string, value: string) {
+    const draft = { ...fields, [key]: value };
+    setFields(draft);
+    update(draft);
   }
 
   async function save() {
@@ -135,33 +166,85 @@ export function EngineeringLab({ lab, language, data, identity, refresh, onResea
     thermal: t('الحرارة فوق السطح البارد (K) مقابل المسافة (m)', 'Temperature above cold face (K) vs. distance (m)'),
   }[lab];
 
-  return <div className={'tone-' + lab}>
+
+  const [primaryKey, primaryLabel, primaryUnit] = definition.metrics[0];
+  const number = (value: number | null) => value === null ? '—' : new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(value);
+  const [topKey, topLabel, topUnit] = charging && lab === 'battery' ? definition.metrics[3] : [primaryKey, primaryLabel, primaryUnit];
+  const timeline = lab === 'battery' ? (charging ? outputs.chargeHours : outputs.runtimeHours) : null;
+  const endSOC = charging ? 1 : values.minimumSOC;
+  const currentSOC = timeline ? values.initialSOC + (endSOC - values.initialSOC) * batteryProgress / 100 : values.initialSOC;
+  const sceneInputs = lab === 'battery' ? { ...values, initialSOC: currentSOC } : values;
+
+  return <div className={'tone-' + lab + ' laboratory'}>
     <PageHeading title={tr(language, stations[lab].name)} detail={tr(language, stations[lab].desc)} icon={stations[lab].icon} />
-    <div className="lab-layout">
-      <section className="panel"><div className="panel-heading"><h2>{t('معلمات النموذج', 'Model parameters')}</h2><button className="icon-button" aria-label={t('أعد قيم المثال', 'Reset example values')} onClick={() => {
-        setFields(Object.fromEntries(Object.entries(defaults).map(([key, v]) => [key, String(v)])));
-        setSimulation({ values: defaults, outputs: calculate(lab, defaults) });
-        setStatus(null);
-      }}><RotateCcw size={17} /></button></div>
-        <form onSubmit={submit}>
-          <div className="field-grid">{definition.fields.map(([key, label, unit, , step]) => <label className="field" key={key}>
-            <span>{tr(language, label)}</span><span className="input-unit"><input type="number" inputMode="decimal" step={step ?? 'any'} required value={fields[key]} onChange={event => setFields(prev => ({ ...prev, [key]: event.target.value }))} dir="ltr" /><small dir="ltr">{unit}</small></span>
-          </label>)}</div>
-          {status === 'invalid' && <p className="message error" role="alert">{t('راجع نطاقات القيم وترتيبها.', 'Check field ranges and the ordering of your inputs.')}</p>}
-          <button className="button primary" type="submit"><ChartNoAxesCombined size={17} />{t('احسب النتائج', 'Run calculation')}</button>
-        </form>
+    <div className="laboratory-layout">
+      <section className="model-stage" aria-label={t('عرض المحاكاة', 'Model visualization')}>
+        <div className="model-grid" aria-hidden="true" />
+        <div className="stage-rail"><span className="status-label"><span className="signal" />{t('نموذج تعليمي', 'EDUCATIONAL MODEL')}</span>
+          <button className="icon-button" aria-label={t('أعد قيم المثال', 'Reset example values')} onClick={() => {
+            setFields(Object.fromEntries(Object.entries(defaults).map(([key, v]) => [key, String(v)])));
+            setSimulation({ values: defaults, outputs: calculate(lab, defaults) });
+            setStatus(null);
+          }}><RotateCcw size={17} /></button>
+        </div>
+        <div className={'stage-art' + (lab === 'wind' && use3d && !reduced ? ' uses-webgl' : '')}>
+          <ModelVisual kind={lab} values={sceneInputs} output={outputs} charging={charging} />
+          {lab === 'wind' && use3d && !reduced && <div className="wind-webgl" aria-hidden="true">
+            <SceneGuard onFailure={() => setUse3d(false)}><Suspense fallback={null}><WindScene speed={outputs.estimatedOutputKW ? Math.min(3.2, values.windSpeedMS * .15) : 0} onLoss={() => setUse3d(false)} /></Suspense></SceneGuard>
+          </div>}
+        </div>
+        <div className="stage-readout">
+          <div><span>{tr(language, topLabel)}</span><strong dir="ltr" data-testid="model-readout">{number(outputs[topKey])}<small>{topUnit}</small></strong></div>
+          {lab === 'battery' && <div className="stage-mode" aria-label={t('وضع البطارية', 'Battery mode')}>
+            <button aria-pressed={!charging} onClick={() => { setCharging(false); setBatteryProgress(0); }}>{t('تفريغ', 'Discharge')}</button>
+            <button aria-pressed={charging} onClick={() => { setCharging(true); setBatteryProgress(0); }}>{t('شحن', 'Charge')}</button>
+          </div>}
+          {lab === 'wind' && <span className="stage-mode wind-mode">{outputs.estimatedOutputKW ? t('التوربين يعمل', 'Rotor operating') : t('التوربين متوقف', 'Rotor stopped')}</span>}
+        </div>
       </section>
-      <section className="panel result-panel"><div className="panel-heading"><h2>{t('نتائج المحاكاة', 'Simulation output')}</h2><span className="status-label">{t('تقدير تعليمي', 'EDUCATIONAL ESTIMATE')}</span></div>
-        <div className="metrics">{definition.metrics.map(([key, label, unit]) => <div className="metric" key={key}><span>{tr(language, label)}</span><strong dir="ltr">{outputs[key] === null ? '—' : new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(outputs[key])}<small>{unit}</small></strong></div>)}</div>
+
+      <section className="lab-controls">
+        <header><SlidersHorizontal size={18} /><h2>{t('معلمات النموذج', 'Model parameters')}</h2></header>
+        <div className="quick-controls">
+          {lab === 'battery' && <label className="quick-range"><span>{t('الزمن في المحاكاة', 'Elapsed model time')}<output dir="ltr">{number((timeline ?? 0) * batteryProgress / 100)} h · {number(currentSOC * 100)}%</output></span>
+            <input type="range" min="0" max="100" value={batteryProgress} disabled={!timeline} dir="ltr" aria-label={t('الزمن في المحاكاة', 'Elapsed model time')} onChange={event => setBatteryProgress(event.target.valueAsNumber)} /></label>}
+          {fastControls[lab].map(([key, min, max, step]) => {
+            const field = definition.fields.find(([id]) => id === key)!;
+            const [,,unit] = field;
+            const label = tr(language, field[1]);
+            const lower = lab === 'battery' ? values.minimumSOC : lab === 'thermal' ? Math.min(125, Math.max(min, values.coldC)) : min;
+            return <label className="quick-range" key={key}>
+              <span>{label}<output dir="ltr">{values[key]} <small>{unit}</small></output></span>
+              <input type="range" min={lower} max={Math.max(max, values[key])} step={step} value={values[key]} dir="ltr"
+                aria-label={t('اضبط ' + label, 'Adjust ' + label.toLowerCase())} onChange={event => change(key, event.target.value)} />
+            </label>;
+          })}
+        </div>
+        <details className="control-drawer">
+          <summary>{t('ضبط كل المعلمات', 'All parameters')}<ChevronDown size={16} /></summary>
+          <form onSubmit={submit}>
+            <div className="field-grid">{definition.fields.map(([key, label, unit, , step]) => <label className="field" key={key}>
+              <span>{tr(language, label)}</span><span className="input-unit"><input type="number" inputMode="decimal" step={step ?? 'any'} required value={fields[key]} onChange={event => change(key, event.target.value)} dir="ltr" /><small dir="ltr">{unit}</small></span>
+            </label>)}</div>
+            <button className="button primary" type="submit"><ChartNoAxesCombined size={17} />{t('احسب النتائج', 'Run calculation')}</button>
+          </form>
+        </details>
+        {status === 'invalid' && <p className="message error" role="alert">{t('راجع نطاقات القيم وترتيبها. يعرض المشهد آخر قيم صالحة.', 'Check field ranges and ordering. The scene shows the last valid inputs.')}</p>}
+      </section>
+
+      <section className="panel result-panel"><header className="panel-heading"><h2>{t('نتائج المحاكاة', 'Simulation output')}</h2></header>
+        <div className="metrics">{definition.metrics.map(([key, label, unit]) => <div className="metric" key={key}><span>{tr(language, label)}</span><strong dir="ltr">{number(outputs[key])}<small>{unit}</small></strong></div>)}</div>
         <div className="chart-caption">{chartLabel}</div>{points.length > 1 && <Graph points={points} description={chartLabel} />}
         {chargeLine && <details className="charge-details"><summary>{t('منحنى الشحن إلى الامتلاء', 'Charging profile to full capacity')}</summary><Graph points={chargeLine} description={t('نسبة الشحن حسب الزمن', 'State of charge (%) vs. time (h)')} /></details>}
         <div className="button-row">
-          <button className="button quiet" onClick={() => onResearch(JSON.stringify({ model: lab, version: 1, inputs: values, outputs, equations: definition.equation }, null, 2))}><Atom size={17} />{t('أرسل للأبحاث', 'Send to Research')}<ArrowUpRight size={15} /></button>
-          {identity?.authenticated && <><select aria-label={t('المشروع', 'Project')} value={projectId} onChange={event => setProjectId(event.target.value)}><option value="">{t('بدون مشروع', 'No project')}</option>{data.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="button quiet" disabled={status === 'saving'} aria-busy={status === 'saving'} onClick={save}><Save size={17} />{t('احفظ التجربة', 'Save run')}</button></>}
+          <button className="button quiet" disabled={status === 'invalid'} onClick={() => onResearch(JSON.stringify({ model: lab, version: 1, inputs: values, outputs, equations: definition.equation }, null, 2))}><Atom size={17} />{t('أرسل للأبحاث', 'Send to Research')}<ArrowUpRight size={15} /></button>
+          {identity?.authenticated && <><select aria-label={t('المشروع', 'Project')} value={projectId} onChange={event => setProjectId(event.target.value)}><option value="">{t('بدون مشروع', 'No project')}</option>{data.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="button quiet" disabled={status === 'saving' || status === 'invalid'} aria-busy={status === 'saving'} onClick={save}><Save size={17} />{t('احفظ التجربة', 'Save run')}</button></>}
         </div>
         {status === 'saved' && <p role="status">{t('حُفظت التجربة.', 'Run saved.')}</p>}{status === 'failed' && <p className="message error" role="alert">{t('تعذر الحفظ.', 'Could not save the run.')}</p>}
       </section>
+      <section className="panel assumptions"><h2>{t('المعادلة والافتراضات', 'Equation and assumptions')}</h2><div className="equation" dir="ltr">{definition.equation}</div><p>{tr(language, definition.assumption)}</p></section>
+      {lab === 'solar' && <SolarInverterStudy values={values} dcKWp={outputs.dcKWp ?? 0} language={language} />}
+      {lab === 'thermal' && <ThermalLayerStudy values={values} language={language} />}
     </div>
-    <section className="panel assumptions"><h2>{t('المعادلة والافتراضات', 'Equation and assumptions')}</h2><div className="equation" dir="ltr">{definition.equation}</div><p>{tr(language, definition.assumption)}</p></section>
   </div>;
 }
