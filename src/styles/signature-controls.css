@@ -1,0 +1,102 @@
+/* EL signature controls: neutral metal, restrained light, touch-first feedback.
+   Imported after portrait.css; no layout or calculation changes. */
+:root {
+  --el-control-edge: #536173;
+  --el-control-surface: #1b2029;
+  --el-control-ink: #f0f2f6;
+  --el-control-radius: 999px;
+  --el-control-ease: cubic-bezier(.2,.75,.25,1);
+}
+.button, .icon-button, .attachment-picker {
+  min-height: 44px;
+  border-radius: var(--el-control-radius);
+  font-weight: 600;
+  transition: transform .16s var(--el-control-ease), background-color .18s, border-color .18s, box-shadow .18s, opacity .18s;
+}
+.button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  padding-block: 9px;
+}
+.button.primary {
+  color: #111722;
+  border: 1px solid transparent;
+  background: linear-gradient(145deg,#f2f5f9,#c8cdd5 72%,#aeb8c8) padding-box,
+              linear-gradient(110deg,#3478f6,#d4d8de 55%,#e54858) border-box;
+  box-shadow: 0 4px 14px #0004, inset 0 1px 0 #fff9;
+}
+.button.quiet, .button.glass, .icon-button, .attachment-picker {
+  color: var(--el-control-ink);
+  background: linear-gradient(155deg,#262c36,#151a23);
+  border: 1px solid var(--el-control-edge);
+  box-shadow: inset 0 1px 0 #ffffff0e;
+}
+.button.glass { background: #141a24e8; }
+.icon-button, .track-arrows .icon-button, .stage-rail .icon-button {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  border-radius: 50%; flex-shrink: 0;
+}
+.app-top .app-language { width: auto; min-width: 51px; border-radius: 999px; }
+.button::before {
+  background: linear-gradient(105deg,transparent 34%,#ffffff66 50%,transparent 66%);
+  transition: transform .48s var(--el-control-ease);
+}
+.button::after { box-shadow: inset 0 0 0 1px #88b9ff80; }
+.button:disabled::before, .button:disabled::after { opacity: 0; }
+.button:disabled, .icon-button:disabled { opacity: .48; filter: none; cursor: default; }
+.button:focus-visible, .icon-button:focus-visible,
+.attachment-picker:focus-within, .app-dock button:focus-visible,
+.world-switch button:focus-visible, .sheet-link:focus-visible {
+  outline: 2px solid #82bcff; outline-offset: 3px;
+}
+@media (hover:hover) and (pointer:fine) {
+  .button.primary:hover:not(:disabled) {
+    background: linear-gradient(145deg,#ffffff,#dfe5ee) padding-box,
+                linear-gradient(110deg,#3478f6,#d4d8de 55%,#e54858) border-box;
+    border-color: transparent; box-shadow: 0 4px 20px #3478f62e;
+  }
+  .button.quiet:hover:not(:disabled), .button.glass:hover:not(:disabled), .icon-button:hover:not(:disabled) {
+    background: #303945; border-color: #94a3b8; color: #fff;
+  }
+}
+.button:not(:disabled):active, .icon-button:not(:disabled):active,
+.button.primary:not(:disabled):active, .button.quiet:not(:disabled):active {
+  transform: scale(.96) translateY(1px);
+  filter: none;
+  box-shadow: inset 0 2px 5px #0003, 0 0 0 2px #3478f64d;
+}
+.button:not(:disabled):active::before { transform: translateX(120%); }
+.button[aria-busy=true] { cursor: progress; }
+.button[aria-pressed=true], .button.quiet[aria-pressed=true] {
+  border-color: #83b8fa; background: #26364c; color: #f2f6ff;
+}
+.research-composer {
+  border: 1px solid #46505e; border-radius: 22px;
+  background: #11151e; padding: 10px;
+  box-shadow: 0 5px 22px #0003;
+}
+.research-composer:focus-within { border-color: #8296b0; }
+.research-composer textarea {
+  border: 0; background: transparent; border-radius: 14px;
+}
+.research-composer textarea:focus-visible { outline: 2px solid #82bcff; outline-offset: 1px; }
+.research-composer .button-row { gap: 8px; }
+.research-terminal .panel-heading .button, .suggestion-list .button { min-height: 44px; }
+.research-terminal .button-row .primary { min-width: min(115px,100%); }
+.app-dock { border-radius: 30px; background: linear-gradient(145deg,#242a34f5,#11151df5); border-color: #586171; }
+.dock-icon, .dock-icon i { border-radius: 999px; }
+.dock-icon i { background: linear-gradient(145deg,#5f6d81,#303c51); border-color: #8095af; box-shadow: 0 0 12px #3478f640; }
+.dock-icon i::after { background: linear-gradient(90deg,#3478f6,#c3cad4,#e54858); }
+.world-switch button { min-width: 44px; min-height: 44px; }
+.stage-mode button { min-height: 44px; border-radius: 999px; }
+.sheet-link { border-radius: 14px; }
+.research-entry { border-color: #697589; border-radius: 20px; background: linear-gradient(120deg,#202833,#141a25 68%,#2b202a); }
+.portrait-intro .enter-button { min-height: 51px; }
+@media (prefers-reduced-motion:reduce) {
+  .button, .icon-button, .attachment-picker, .button::before, .button::after { animation: none !important; transition: none !important; }
+  .button:not(:disabled):active, .icon-button:not(:disabled):active,
+  .button.primary:not(:disabled):active, .button.quiet:not(:disabled):active { transform: none; }
+  .button::before { display: none; }
+}
