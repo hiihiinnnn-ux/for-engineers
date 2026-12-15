@@ -130,9 +130,9 @@ export function EnergyAtlas({ language, onResearch }: { language: Language; onRe
             onChange={event => { setActive(''); setLocation({ ...location, latitude: event.target.value }); }} /></label>
           <label className="field">{t('خط الطول', 'Longitude')}<input type="number" step="any" min="-180" max="180" required dir="ltr" value={location.longitude}
             onChange={event => { setActive(''); setLocation({ ...location, longitude: event.target.value }); }} /></label>
-          <label className="field">{t('السنة', 'Year')}<select value={location.year} onChange={event => setLocation({ ...location, year: event.target.value })}>
+          <label className="field">{t('السنة', 'Year')}<select aria-label={t('السنة', 'Year')} value={location.year} onChange={event => setLocation({ ...location, year: event.target.value })}>
             {years.map(year => <option key={year}>{year}</option>)}</select></label>
-          <label className="field">{t('المصدر', 'Provider')}<select value={location.provider} onChange={event => setLocation({ ...location, provider: event.target.value })}>
+          <label className="field">{t('المصدر', 'Provider')}<select aria-label={t('المصدر', 'Provider')} value={location.provider} onChange={event => setLocation({ ...location, provider: event.target.value })}>
             <option value="nasa">NASA POWER</option><option value="pvgis">PVGIS</option></select></label>
         </div>
         <button className="button primary" aria-busy={busy} disabled={busy}><Globe2 size={16} />{busy ? t('جارٍ الاسترجاع', 'Retrieving data') : t('استرجع البيانات', 'Retrieve data')}</button>
