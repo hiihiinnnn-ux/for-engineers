@@ -19,7 +19,7 @@ jobs:
           POSTGRES_PASSWORD: disposable-ci-only
         ports: ['5432:5432']
         options: >-
-          --health-cmd pg_isready
+          --health-cmd 'pg_isready -U engineering_ci -d for_engineers_ci'
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
