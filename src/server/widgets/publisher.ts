@@ -87,13 +87,13 @@ export function nextWidgetAttempt(status: number, attempts: number, rateRetried:
   return status >= 500 && attempts < backoff.length ? new Date(now + backoff[attempts]) : null;
 }
 
-export async function flushWidgets() {
+export async function flushWidgets(onlyKey?: string) {
   const { token, url } = publisher();
   const db = database();
   if (!db) throw new HttpError(503, 'storage_unavailable');
   const now = new Date();
   const ready = await db.widgetPublication.findMany({
-    where: { terminal: false, nextAttempt: { lte: now }, OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }] }, take: 5,
+    where: { ...(onlyKey ? { key: onlyKey } : {}), terminal: false, nextAttempt: { lte: now }, OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }] }, take: 5,
   });
   for (const row of ready) {
     const leaseUntil = new Date(Date.now() + 30_000);

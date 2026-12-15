@@ -117,6 +117,8 @@ export function Workspace({ initial, initialLanguage, launchFailed }: { initial?
       if (session.authenticated) {
         const workspace = await json<WorkspaceData>('/api/workspace');
         setData(workspace);
+        // The server controls the fixed public widget; no user content is sent.
+        void json('/api/widgets/bootstrap', {}).catch(() => {});
         try {
           if (!localStorage.getItem('fe-language') && workspace.preference?.language) {
             setLanguage(workspace.preference.language);

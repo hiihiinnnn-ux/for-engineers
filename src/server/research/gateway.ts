@@ -116,7 +116,7 @@ export function inferenceBody(appId: string, userId: string, cap: Capabilities, 
     : { type: 'document', mime_type: attachment.mime, data: attachment.data }];
   const payload = JSON.stringify({
     app_id: appId, user_id: userId, messages: [...kept, { role: 'user', content }], stream: true,
-    max_tokens: Math.min(cap.limits.outputTokens, 1024),
+    max_tokens: Math.min(cap.limits.outputTokens, 2048),
   });
   if (Buffer.byteLength(payload) > cap.max_request_bytes) throw new HttpError(413, 'attachment_too_large');
   return payload;

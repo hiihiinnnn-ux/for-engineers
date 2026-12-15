@@ -127,3 +127,14 @@ test('capability lookup does not retry rejected credentials', async () => {
   await expect(getCapabilities(new AbortController().signal)).rejects.toMatchObject({ code: 'gateway_access_denied' });
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+test('engineering responses respect the gateway ceiling up to 2048 output tokens', async () => {
+  vi.stubEnv('FE_ENABLE_GATEWAY', '1'); vi.stubEnv('MINI_APP_ID', appId);
+  vi.stubEnv('ALSAF_ENGINE_URL', 'https://gateway.example.test'); vi.stubEnv('MINI_APP_ENGINE_KEY', 'fixture');
+  const reply = { app_id: appId, modalities: { text: true, image: false, document: false },
+    limits: { outputTokens: 4096, textBytes: 8000, imageBytes: 0, documentBytes: 0, documentTextBytes: 0 },
+    max_request_bytes: 12000, max_attachments_per_request: 0, formats: {}, budget: { remaining_usd: 1 } };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(reply)));
+  const capability = await getCapabilities(new AbortController().signal);
+  expect(JSON.parse(inferenceBody(appId, user, capability, [], 'Explain')).max_tokens).toBe(2048);
+});
